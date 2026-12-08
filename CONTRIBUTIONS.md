@@ -204,3 +204,31 @@ Each member adds their own Sprint 2 entry below through their own pull request, 
 - Refined the [product backlog](docs/product-backlog.md) and linked all 21 user stories to their GitHub issues and 31 SRS functional requirements ([#85](https://github.com/Orkun174/token-learning-platform/issues/85), [PR #147](https://github.com/Orkun174/token-learning-platform/pull/147)).
 - Documented MoSCoW priorities and the nine-story, 43-point Sprint 3 MVP. Verified the 91-point total, dependency order and all 44 existing tasks.
 - Updated acceptance criteria for booking, escrow, disputes, ratings and reporting and aligned operation references with the SRS and OpenAPI 0.3.0.
+
+---
+
+## Sprint 3 Contributions
+
+Each member adds their own Sprint 3 entry below through their own pull request, with links to the issues and pull requests of their stories.
+
+### Alperen Vural (Sprint 3)
+
+- **Role:** Implementation Engineer
+- **Stories owned:** US-04 [#111](https://github.com/Orkun174/token-learning-platform/issues/111), US-03 [#112](https://github.com/Orkun174/token-learning-platform/issues/112), US-09 [#116](https://github.com/Orkun174/token-learning-platform/issues/116), US-10 [#117](https://github.com/Orkun174/token-learning-platform/issues/117) (Must, 20 points) and US-05 [#123](https://github.com/Orkun174/token-learning-platform/issues/123) (Should, 3 points).
+- **Pull request:** [PR #178](https://github.com/Orkun174/token-learning-platform/pull/178)
+
+**Completed work:**
+
+- Built the double-entry ledger (ADR-04): every transaction's entries sum to zero, entries are append-only, `uniqueKey` makes each movement happen at most once, and user balances can never become negative (BR-02, BR-03, BR-04, NFR-07, NFR-08).
+- US-04: `GET /api/wallet/balance` derives `tokenBalance` and `heldTokens` from ledger entries and returns 401 without a valid bearer token.
+- US-03: the first sign-in records exactly one `WELCOME_GRANT` of 10 tokens from the platform wallet; repeated sign-ins grant nothing.
+- US-05: `GET /api/wallet/transactions` lists entries newest first and returns 400 for a limit outside 1–100.
+- US-09: `POST /api/bookings` copies `tokenCost` from the listing (BR-01) and rejects past start times (400), own lessons (403 `SELF_BOOKING_NOT_ALLOWED`), the repeated-lesson limit (403 `REPEAT_LIMIT_REACHED`, BR-12), taken slots (409 `SLOT_UNAVAILABLE`) and low balances (409 `INSUFFICIENT_TOKENS`).
+- US-10: `POST /api/bookings/{bookingId}/confirm` sets `CONFIRMED` and records `ESCROW_HOLD` as one unit; a booking that is not `PENDING` returns 409 `INVALID_STATUS_TRANSITION`, and concurrent confirmations hold the tokens only once.
+- Added 70 unit tests and 7 end-to-end API tests; unit coverage of the API is 96% of statements, above the 50% CI gate.
+
+**Known limitations and follow-ups:**
+
+- The ledger and bookings are kept in memory until the PostgreSQL schema and Prisma migrations (ADR-03) are in `develop`. Moving them to the database is needed before the separate worker (US-12, ADR-05) can release escrow.
+- `POST /api/auth/login` and the lesson store are temporary stubs so the wallet and booking flow can be tested end to end. They are to be replaced by US-01 [#110](https://github.com/Orkun174/token-learning-platform/issues/110) and US-07 [#114](https://github.com/Orkun174/token-learning-platform/issues/114).
+- The repeated-lesson limit (default 5 bookings with the same educator within 30 days, set by `REPEAT_LESSON_LIMIT` and `REPEAT_LESSON_WINDOW_DAYS`) is not fixed in the SRS and needs the Product Owner's confirmation.

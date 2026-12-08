@@ -91,4 +91,4 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 3. Compose starts `db` first, then `api` and `worker` when `db` is healthy, and then `web`.
 4. The `api` container applies the database migrations (`prisma migrate deploy`) before it starts listening, so a fresh database is ready without manual steps.
 
-This is the single command required by NFR-20. Backups are taken with `pg_dump` from the `db` container; the `pgdata` and `uploads` volumes keep the data when containers are recreated.
+This is the single command required by NFR-20. Backups are taken with `pg_dump` from the `db` container; the `pgdata` and `uploads` volumes keep the data when containers are recreated. The backup, restore and recovery commands are in the [operations runbook](../operations.md).

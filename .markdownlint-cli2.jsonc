@@ -11,5 +11,5 @@
     // The pull request template does not start with a heading.
     "MD041": false
   },
-  "ignores": ["node_modules/**"]
+  "ignores": ["**/node_modules/**"]
 }

@@ -24,3 +24,7 @@ reports/
 
 # Local backups made by scripts/backup.sh
 backups/
+
+# SonarQube scanner output
+.scannerwork/
+sonarqube-report/

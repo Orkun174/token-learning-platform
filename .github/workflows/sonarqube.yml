@@ -1,0 +1,114 @@
+name: SonarQube
+
+# Static-code analysis and technical-debt report (#172, final submission
+# deliverable 3). A throwaway SonarQube Community Build server runs inside the
+# job, so no external account or secret is needed. The report is in the job
+# summary and in the sonarqube-report artifact.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/sonarqube.yml
+      - .github/scripts/sonar-report.mjs
+      - sonar-project.properties
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  SONAR_HOST_URL: http://localhost:9000
+  PROJECT_KEY: token-learning-platform
+
+jobs:
+  analyze:
+    name: SonarQube analysis and technical-debt report
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Start SonarQube
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          docker run -d --name sonarqube -p 9000:9000 sonarqube:community
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            web/package-lock.json
+
+      - name: Unit tests with coverage
+        run: |
+          (cd backend && npm ci && npm run test:cov)
+          (cd web && npm ci && npm run test:cov)
+          # Make the LCOV paths relative to the repository root for SonarQube.
+          sed -i 's#^SF:#SF:backend/#' backend/coverage/lcov.info
+          sed -i 's#^SF:#SF:web/#' web/coverage/lcov.info
+
+      - name: Wait for SonarQube
+        run: |
+          for i in $(seq 1 60); do
+            status="$(curl -s "$SONAR_HOST_URL/api/system/status" | sed -n 's/.*"status":"\([A-Z_]*\)".*/\1/p')"
+            echo "SonarQube status: ${status:-starting}"
+            [ "$status" = "UP" ] && exit 0
+            sleep 5
+          done
+          docker logs sonarqube | tail -50
+          exit 1
+
+      - name: Create an analysis token
+        run: |
+          # The server only lives for this job; its default admin password is
+          # replaced by a random one before a token is created.
+          password="$(openssl rand -base64 24)Aa1!"
+          echo "::add-mask::$password"
+          curl -sf -u admin:admin -X POST "$SONAR_HOST_URL/api/users/change_password" \
+            --data-urlencode login=admin --data-urlencode previousPassword=admin \
+            --data-urlencode "password=$password"
+          token="$(curl -sf -u "admin:$password" -X POST "$SONAR_HOST_URL/api/user_tokens/generate" \
+            --data-urlencode name=ci --data-urlencode type=GLOBAL_ANALYSIS_TOKEN \
+            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+          [ -n "$token" ] || { echo "No token returned" >&2; exit 1; }
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Run the scanner
+        run: |
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME=/tmp/.sonar \
+            -v "$PWD:/usr/src" -w /usr/src \
+            sonarsource/sonar-scanner-cli:12 \
+            -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300 \
+            || echo "::warning::The quality gate did not pass; see the report."
+
+      - name: Build the report
+        run: |
+          node .github/scripts/sonar-report.mjs "$PROJECT_KEY" sonarqube-report > /dev/null
+          cat sonarqube-report/sonar-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonarqube-report
+          path: sonarqube-report/
+          if-no-files-found: ignore
+
+      - name: SonarQube logs on failure
+        if: failure()
+        run: docker logs sonarqube | tail -100

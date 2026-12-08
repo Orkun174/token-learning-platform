@@ -1,11 +1,32 @@
 :root {
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
   color: #1f2328;
-  background: #ffffff;
+  background: #f6f8fa;
 }
-
-.app {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
-}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { background: #ffffff; border-bottom: 1px solid #d0d7de; padding: 0.85rem 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { display: flex; align-items: center; gap: 0.75rem; }
+.brand h1 { font-size: 1.15rem; margin: 0; }
+.topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.nav-btn { border: 1px solid #d0d7de; background: #ffffff; padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; }
+.nav-btn.active { background: #0969da; color: #ffffff; border-color: #0969da; }
+.user-pill { font-size: 0.8rem; background: #eff2f5; padding: 0.3rem 0.6rem; border-radius: 999px; font-weight: 600; }
+.app-main { max-width: 56rem; width: 100%; margin: 2.5rem auto; padding: 0 1rem; }
+.signin-card, .workspace-panel { background: #ffffff; border: 1px solid #d0d7de; border-radius: 12px; padding: 2rem; box-shadow: 0 1px 3px rgba(31, 35, 40, 0.04); }
+.signin-card { max-width: 30rem; margin: 0 auto; }
+.badge { display: inline-block; font-size: 0.75rem; font-weight: 600; color: #0969da; background: #ddf4ff; padding: 0.25rem 0.6rem; border-radius: 999px; }
+.muted { color: #59636e; line-height: 1.5; }
+.welcome-grant-box { background: #dafbe1; border: 1px solid #4ac26b; color: #116329; padding: 0.85rem 1rem; border-radius: 8px; font-size: 0.875rem; margin: 1.25rem 0; }
+.oauth-actions { display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 1.25rem; }
+.btn { padding: 0.65rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; border: 1px solid #d0d7de; }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-google { background: #ffffff; color: #1f2328; }
+.btn-github { background: #24292f; color: #ffffff; border-color: #24292f; }
+.token-form { display: flex; flex-direction: column; gap: 0.4rem; }
+.token-form label { font-size: 0.8rem; font-weight: 600; color: #59636e; }
+.token-form input { padding: 0.55rem 0.75rem; border: 1px solid #d0d7de; border-radius: 6px; font-size: 0.875rem; }
+.error-banner { margin-top: 1rem; background: #ffebe9; border: 1px solid #ff8182; color: #cf222e; padding: 0.75rem; border-radius: 8px; font-size: 0.875rem; }
+.welcome-toast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: #dafbe1; border: 1px solid #4ac26b; color: #116329; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+.dismiss-btn { background: transparent; border: 1px solid #116329; color: #116329; border-radius: 6px; padding: 0.25rem 0.6rem; cursor: pointer; }

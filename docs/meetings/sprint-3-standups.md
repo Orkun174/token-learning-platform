@@ -9,7 +9,7 @@
 
 - **Orkun Aydın Alper (`@Orkun174`):**
   - *Done:* Merged initial NestJS (`backend/`), React + Vite (`web/`), and GitHub Actions CI (`ci.yml` with 50% coverage gate) skeletons to `develop`; opened feature branches for Docker Compose, issue auto-close, and test/CD workflows.
-  - *Next:* Finalize `US-01` (`#110`) OAuth token verification and session endpoints on `develop`.
+  - *Next:* Finalize the Docker, test reports/CD, backup/recovery, and SonarQube PRs (#165, #173–#175), and the Sprint 3 release.
   - *Blockers:* None.
 - **Arda Eyce (`@exaltedo2`):**
   - *Done:* Aligned modular monolith boundaries (ADR-01) and `openapi.yaml` contracts.

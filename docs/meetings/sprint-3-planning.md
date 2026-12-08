@@ -17,7 +17,7 @@
 
 | Member (GitHub) | Role | Must Stories | Points | Additional / Agreed Responsibilities |
 |---|---|---|---:|---|
-| Orkun Aydın Alper (`@Orkun174`) | DevOps Engineer | `US-01` (`#110`) | 5 | GitHub Actions CI (`ci.yml` with >= 50% coverage gate), issue auto-close workflow, Docker Compose (`api`, `worker`, PostgreSQL, Nginx), live deployment, `develop` -> `main` merge, `sprint-3` tag/release, MS Teams submission |
+| Orkun Aydın Alper (`@Orkun174`) | DevOps Engineer | — | 0 | GitHub Actions CI (`ci.yml` with >= 50% coverage gate), issue auto-close workflow, Docker Compose (`api`, `worker`, PostgreSQL, Nginx), live deployment, `develop` -> `main` merge, `sprint-3` tag/release, MS Teams submission |
 | Alperen Vural (`@alprnvral04`) | Implementation Engineer | `US-04` (`#111`), `US-03` (`#112`), `US-09` (`#116`), `US-10` (`#117`) | 20 | Double-entry ledger module (ADR-04), wallet balance, welcome grant, booking request, and escrow hold |
 | Azat Onur Yücesoy (`@ycesonur`) | Product Owner | `US-06` (`#113`), `US-07` (`#114`), `US-08` (`#115`) | 13 | Price suggestion, lesson creation (`+/-50%` range check), lesson search, acceptance criteria sign-off, demo scenario |
 | Arda Eyce (`@exaltedo2`) | Architect | `US-12` (`#118`) | 5 | Modular monolith skeleton (ADR-01), PostgreSQL migrations (`data-model.md`), `openapi.yaml` compliance, architectural PR reviews; *Should*: `US-11` (`#119`) |

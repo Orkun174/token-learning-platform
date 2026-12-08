@@ -110,7 +110,7 @@ describe('API (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/bookings')
       .set('Authorization', `Bearer ${educator.accessToken}`)
-      .send({ lessonId: lesson.id, startsAt: '2026-12-22T14:00:00Z' })
+      .send({ lessonId: lesson.id, startsAt: '2099-12-22T14:00:00Z' })
       .expect(403)
       .expect((res) => {
         expect((res.body as { code: string }).code).toBe(
@@ -124,7 +124,7 @@ describe('API (e2e)', () => {
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .send({
         lessonId: lesson.id,
-        startsAt: '2026-12-22T14:00:00Z',
+        startsAt: '2099-12-22T14:00:00Z',
         tokenCost: 1,
       })
       .expect(201);
@@ -136,7 +136,7 @@ describe('API (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/bookings')
       .set('Authorization', `Bearer ${pupil.accessToken}`)
-      .send({ lessonId: lesson.id, startsAt: '2026-12-22T14:00:00Z' })
+      .send({ lessonId: lesson.id, startsAt: '2099-12-22T14:00:00Z' })
       .expect(409)
       .expect((res) => {
         expect((res.body as { code: string }).code).toBe('SLOT_UNAVAILABLE');

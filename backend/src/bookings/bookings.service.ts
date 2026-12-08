@@ -11,7 +11,6 @@ const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
 ]);
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * BR-12: repeated lessons between the same pupil and educator are limited so
@@ -47,7 +46,7 @@ export class BookingsService {
     positiveIntFromEnv(
       'REPEAT_LESSON_WINDOW_DAYS',
       DEFAULT_REPEAT_LESSON_WINDOW_DAYS,
-    ) * DAY_MS;
+    ) * TWENTY_FOUR_HOURS_MS;
 
   constructor(
     private readonly lessonsService: LessonsService,
@@ -116,7 +115,7 @@ export class BookingsService {
         HttpStatus.FORBIDDEN,
         'Repeated lesson limit reached',
         'REPEAT_LIMIT_REACHED',
-        `At most ${this.repeatLessonLimit} lesson(s) with the same educator are allowed within ${this.repeatLessonWindowMs / DAY_MS} days`,
+        `At most ${this.repeatLessonLimit} lesson(s) with the same educator are allowed within ${this.repeatLessonWindowMs / TWENTY_FOUR_HOURS_MS} days`,
       );
     }
 

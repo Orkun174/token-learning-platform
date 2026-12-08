@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
 import { ApiStatus } from "./components/ApiStatus"
+import { CreateLessonView } from "./components/CreateLessonView"
+import { LessonDetailView } from "./components/LessonDetailView"
+import { LessonSearchView } from "./components/LessonSearchView"
+import { MyBookingsView } from "./components/MyBookingsView"
 import { SignInView } from "./components/SignInView"
-import type { AppRoute, AuthSession } from "./types/api"
+import { WalletView } from "./components/WalletView"
+import type { AppRoute, AuthSession, Booking, LessonListing } from "./types/api"
 
-const NAV_ITEMS: ReadonlyArray<{ route: AppRoute; label: string; screenCode: string }> = [
-  { route: "/lessons", label: "Lesson Search", screenCode: "04-lesson-search" },
-  { route: "/lessons/new", label: "Create Lesson", screenCode: "06-create-lesson" },
-  { route: "/bookings", label: "My Bookings", screenCode: "07-my-bookings" },
-  { route: "/wallet", label: "Wallet", screenCode: "03-wallet" },
+const NAV_ITEMS: ReadonlyArray<{ route: AppRoute; label: string }> = [
+  { route: "/lessons", label: "Lesson Search" },
+  { route: "/lessons/new", label: "Create Lesson" },
+  { route: "/bookings", label: "My Bookings" },
+  { route: "/wallet", label: "Wallet" },
 ]
 
 function resolveInitialRoute(hasSession: boolean): AppRoute {
@@ -22,6 +27,8 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession())
   const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(Boolean(loadStoredSession())))
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
+  const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
+  const [bookings, setBookings] = useState<Booking[]>([])
 
   useEffect(() => {
     const handlePopState = () => setRoute(resolveInitialRoute(Boolean(session)))
@@ -30,10 +37,9 @@ export function App() {
   }, [session])
 
   function navigate(nextRoute: AppRoute) {
+    setSelectedLesson(null)
     setRoute(nextRoute)
-    if (window.location.pathname !== nextRoute) {
-      window.history.pushState({}, "", nextRoute)
-    }
+    if (window.location.pathname !== nextRoute) window.history.pushState({}, "", nextRoute)
   }
 
   function handleAuthenticated(newSession: AuthSession) {
@@ -46,59 +52,52 @@ export function App() {
   function handleSignOut() {
     clearStoredSession()
     setSession(null)
+    setSelectedLesson(null)
+    setBookings([])
     setShowWelcomeBanner(false)
     navigate("/sign-in")
   }
 
-  const activeNav = NAV_ITEMS.find((item) => item.route === route) ?? NAV_ITEMS[0]
+  function upsertBooking(booking: Booking) {
+    setBookings((prev) => [booking, ...prev.filter((item) => item.id !== booking.id)])
+  }
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <h1>Token Learning Platform</h1>
-          <ApiStatus />
-        </div>
+        <div className="brand"><h1>Token Learning Platform</h1><ApiStatus /></div>
         {session ? (
           <nav className="topnav" aria-label="Primary">
             {NAV_ITEMS.map((item) => (
-              <button
-                key={item.route}
-                type="button"
-                className={route === item.route ? "nav-btn active" : "nav-btn"}
-                onClick={() => navigate(item.route)}
-              >
-                {item.label}
-              </button>
+              <button key={item.route} type="button" className={route === item.route ? "nav-btn active" : "nav-btn"} onClick={() => navigate(item.route)}>{item.label}</button>
             ))}
             <span className="user-pill">{session.userId}</span>
-            <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>
-              Sign Out
-            </button>
+            <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>Sign Out</button>
           </nav>
         ) : null}
       </header>
-
       <main className="app-main">
-        {!session ? (
-          <SignInView onAuthenticated={handleAuthenticated} />
-        ) : (
+        {!session ? <SignInView onAuthenticated={handleAuthenticated} /> : (
           <>
             {showWelcomeBanner ? (
               <div className="welcome-toast" role="status">
                 <span>Welcome! 10 starter tokens (WELCOME_GRANT) were credited to your wallet.</span>
-                <button type="button" className="dismiss-btn" onClick={() => setShowWelcomeBanner(false)}>
-                  Dismiss
-                </button>
+                <button type="button" className="dismiss-btn" onClick={() => setShowWelcomeBanner(false)}>Dismiss</button>
               </div>
             ) : null}
-            <section className="workspace-panel" aria-label={activeNav.label}>
-              <h2>{activeNav.label}</h2>
-              <p className="muted">
-                Signed in as <strong>{session.userId}</strong> ({session.role ?? "USER"}). Active view:{" "}
-                <code>{activeNav.screenCode}</code>.
-              </p>
-            </section>
+            {route === "/lessons" && selectedLesson ? (
+              <LessonDetailView session={session} lesson={selectedLesson} onBack={() => setSelectedLesson(null)} onBooked={(booking) => { upsertBooking(booking); navigate("/bookings") }} onUnauthorized={handleSignOut} />
+            ) : null}
+            {route === "/lessons" && !selectedLesson ? (
+              <LessonSearchView session={session} onSelectLesson={setSelectedLesson} onCreateNew={() => navigate("/lessons/new")} onUnauthorized={handleSignOut} />
+            ) : null}
+            {route === "/lessons/new" ? (
+              <CreateLessonView session={session} onCreated={() => navigate("/lessons")} onUnauthorized={handleSignOut} />
+            ) : null}
+            {route === "/bookings" ? (
+              <MyBookingsView session={session} bookings={bookings} onUpsertBooking={upsertBooking} onUnauthorized={handleSignOut} />
+            ) : null}
+            {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
           </>
         )}
       </main>

@@ -20,11 +20,9 @@ describe('BearerAuthGuard (US-04 / T-05)', () => {
     ['an expired token', null],
   ])('throws 401 UNAUTHORIZED for %s', (_label, headers) => {
     const request = {
-      headers:
-        headers ??
-        ({
-          authorization: `Bearer ${tokens.sign({ userId: 'usr-1', role: 'USER' }, -1)}`,
-        } as Record<string, string>),
+      headers: headers ?? {
+        authorization: `Bearer ${tokens.sign({ userId: 'usr-1', role: 'USER' }, -1)}`,
+      },
     } as Partial<AuthenticatedRequest>;
 
     let thrown: unknown;

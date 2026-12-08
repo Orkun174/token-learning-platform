@@ -211,4 +211,169 @@ describe('API (e2e)', () => {
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .expect(400);
   });
+
+  describe('error cases over HTTP', () => {
+    const futureStart = (dayOffset: number): string =>
+      new Date(
+        Date.parse('2099-12-01T09:00:00Z') + dayOffset * 24 * 60 * 60 * 1000,
+      ).toISOString();
+
+    async function signIn(token: string): Promise<AuthSessionBody> {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ provider: 'github', token })
+        .expect(200);
+      return res.body as AuthSessionBody;
+    }
+
+    function expectCode(code: string) {
+      return (res: { body: unknown; headers: Record<string, string> }) => {
+        expect(res.headers['content-type']).toMatch(
+          /application\/problem\+json/,
+        );
+        expect((res.body as { code: string }).code).toBe(code);
+      };
+    }
+
+    it('POST /api/auth/login returns 400 for a bad body and 401 for an invalid provider token', async () => {
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ provider: 'facebook', token: 'abc' })
+        .expect(400)
+        .expect(expectCode('VALIDATION_ERROR'));
+
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ provider: 'google', token: 'invalid_expired' })
+        .expect(401)
+        .expect(expectCode('INVALID_PROVIDER_TOKEN'));
+    });
+
+    it('booking and transaction endpoints return 401 without a bearer token', async () => {
+      const server = app.getHttpServer();
+      await request(server).get('/api/wallet/transactions').expect(401);
+      await request(server)
+        .post('/api/bookings')
+        .send({ lessonId: 'lsn-1', startsAt: futureStart(0) })
+        .expect(401);
+      await request(server).get('/api/bookings/bkg-1').expect(401);
+      await request(server).post('/api/bookings/bkg-1/confirm').expect(401);
+    });
+
+    it('POST /api/bookings rejects past dates, unknown lessons, low balances and the repeat limit', async () => {
+      const educator = await signIn('gho_edu_errors');
+      const pupil = await signIn('gho_pupil_errors');
+      const auth = `Bearer ${pupil.accessToken}`;
+      const cheap = lessonsService.registerLesson({
+        educatorId: educator.userId,
+        subject: 'Databases',
+        level: 'BEGINNER',
+        durationMinutes: 30,
+        price: 1,
+      });
+      const expensive = lessonsService.registerLesson({
+        educatorId: educator.userId,
+        subject: 'Compilers',
+        level: 'ADVANCED',
+        durationMinutes: 60,
+        price: 11,
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', auth)
+        .send({ lessonId: cheap.id, startsAt: '2000-01-01T10:00:00Z' })
+        .expect(400)
+        .expect(expectCode('VALIDATION_ERROR'));
+
+      await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', auth)
+        .send({ lessonId: 'lsn-does-not-exist', startsAt: futureStart(0) })
+        .expect(404)
+        .expect(expectCode('NOT_FOUND'));
+
+      // Welcome balance is 10 tokens, the lesson costs 11.
+      await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', auth)
+        .send({ lessonId: expensive.id, startsAt: futureStart(0) })
+        .expect(409)
+        .expect(expectCode('INSUFFICIENT_TOKENS'));
+
+      for (let day = 0; day < 5; day += 1) {
+        await request(app.getHttpServer())
+          .post('/api/bookings')
+          .set('Authorization', auth)
+          .send({ lessonId: cheap.id, startsAt: futureStart(day) })
+          .expect(201);
+      }
+      await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', auth)
+        .send({ lessonId: cheap.id, startsAt: futureStart(5) })
+        .expect(403)
+        .expect(expectCode('REPEAT_LIMIT_REACHED'));
+    });
+
+    it('GET and confirm are limited to the booking participants', async () => {
+      const educator = await signIn('gho_edu_access');
+      const pupil = await signIn('gho_pupil_access');
+      const outsider = await signIn('gho_outsider_access');
+      const lesson = lessonsService.registerLesson({
+        educatorId: educator.userId,
+        subject: 'Networks',
+        level: 'INTERMEDIATE',
+        durationMinutes: 45,
+        price: 3,
+      });
+
+      const created = await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .send({ lessonId: lesson.id, startsAt: futureStart(0) })
+        .expect(201);
+      const bookingId = (created.body as BookingBody).id;
+
+      await request(app.getHttpServer())
+        .get(`/api/bookings/${bookingId}`)
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200)
+        .expect((res) =>
+          expect((res.body as BookingBody).status).toBe('PENDING'),
+        );
+
+      await request(app.getHttpServer())
+        .get(`/api/bookings/${bookingId}`)
+        .set('Authorization', `Bearer ${outsider.accessToken}`)
+        .expect(403)
+        .expect(expectCode('FORBIDDEN'));
+
+      await request(app.getHttpServer())
+        .get('/api/bookings/bkg-does-not-exist')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .expect(404)
+        .expect(expectCode('NOT_FOUND'));
+
+      // The pupil cannot confirm their own request.
+      await request(app.getHttpServer())
+        .post(`/api/bookings/${bookingId}/confirm`)
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .expect(403)
+        .expect(expectCode('FORBIDDEN'));
+
+      await request(app.getHttpServer())
+        .post('/api/bookings/bkg-does-not-exist/confirm')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(404)
+        .expect(expectCode('NOT_FOUND'));
+
+      // Nothing was held by the failed attempts.
+      await request(app.getHttpServer())
+        .get('/api/wallet/balance')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .expect(200)
+        .expect({ userId: pupil.userId, tokenBalance: 10, heldTokens: 0 });
+    });
+  });
 });

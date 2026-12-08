@@ -15,18 +15,45 @@ interface JwtPayload {
   exp: number;
 }
 
-const DEFAULT_SECRET = 'dev-token-learning-secret';
-const DEFAULT_TTL_SECONDS = 3600;
+/** Used only outside production so local runs and tests need no setup. */
+export const DEVELOPMENT_SECRET = 'dev-token-learning-secret';
+/** Default of `JWT_TTL_MINUTES`, see docs/architecture/deployment.md. */
+export const DEFAULT_TTL_MINUTES = 60;
+
+function readSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set when NODE_ENV is production');
+  }
+  return DEVELOPMENT_SECRET;
+}
+
+function readTtlSeconds(): number {
+  const raw = process.env.JWT_TTL_MINUTES?.trim();
+  if (!raw) {
+    return DEFAULT_TTL_MINUTES * 60;
+  }
+  const minutes = Number(raw);
+  if (!Number.isInteger(minutes) || minutes < 1) {
+    throw new Error(`JWT_TTL_MINUTES must be a positive integer, got "${raw}"`);
+  }
+  return minutes * 60;
+}
 
 @Injectable()
 export class AuthTokenService {
   private readonly secret: string;
+  private readonly ttlSeconds: number;
 
   constructor() {
-    this.secret = process.env.JWT_SECRET ?? DEFAULT_SECRET;
+    this.secret = readSecret();
+    this.ttlSeconds = readTtlSeconds();
   }
 
-  sign(user: AuthenticatedUser, ttlSeconds = DEFAULT_TTL_SECONDS): string {
+  sign(user: AuthenticatedUser, ttlSeconds = this.ttlSeconds): string {
     const now = Math.floor(Date.now() / 1000);
     const header = this.base64UrlEncode(
       JSON.stringify({ alg: 'HS256', typ: 'JWT' }),
@@ -58,6 +85,13 @@ export class AuthTokenService {
     }
 
     try {
+      const decodedHeader = JSON.parse(
+        Buffer.from(header, 'base64url').toString('utf8'),
+      ) as { alg?: unknown };
+      if (decodedHeader.alg !== 'HS256') {
+        return null;
+      }
+
       const decoded = JSON.parse(
         Buffer.from(payload, 'base64url').toString('utf8'),
       ) as Partial<JwtPayload>;

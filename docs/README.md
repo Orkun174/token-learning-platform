@@ -4,6 +4,21 @@
 - **Repository:** <https://github.com/Orkun174/token-learning-platform>
 - **Individual contributions:** [CONTRIBUTIONS.md](../CONTRIBUTIONS.md)
 
+## Sprint 3 – Minimum Viable Product, CI and Unit Tests
+
+- **Milestone:** [Sprint 3](https://github.com/Orkun174/token-learning-platform/milestone/2) (due December 14, 2026)
+- **Board:** [Sprint 3 - Token Learning Platform](https://github.com/users/Orkun174/projects/3)
+- **Release:** `sprint-3` (planned, [#163](https://github.com/Orkun174/token-learning-platform/issues/163))
+- **CI pipeline:** [CI workflow runs](https://github.com/Orkun174/token-learning-platform/actions/workflows/ci.yml): lint, build, unit tests with a 50% coverage gate, and a Docker Compose smoke test. The coverage table is in each run's summary and the full report is in the `coverage-api` and `coverage-web` artifacts.
+- **Run the system:** `cp .env.example .env && docker compose up -d`, then open <https://localhost> (see [deployment.md](architecture/deployment.md)).
+- **MVP scope:** the nine Must stories in [product-backlog.md](product-backlog.md#5-sprint-3-mvp-and-estimate-summary) ([mvp issues](https://github.com/Orkun174/token-learning-platform/issues?q=label%3Amvp))
+
+| # | Deliverable | Issue | Sub-issues | Owner (GitHub) | Artifact |
+|---|---|---|---|---|---|
+| D1 | First working version of the MVP | #153 | #110, #111, #112, #113, #114, #115, #116, #117, #118 | Alperen Vural (alprnvral04) and the story owners | [backend/](https://github.com/Orkun174/token-learning-platform/tree/develop/backend), [web/](https://github.com/Orkun174/token-learning-platform/tree/develop/web) |
+| D2 | GitHub Actions CI pipeline, Docker and Sprint 3 release | #154 | #156, #157, #158, #159, #160, #161, #162, #163 | Orkun Aydın Alper (Orkun174) | [ci.yml](https://github.com/Orkun174/token-learning-platform/blob/develop/.github/workflows/ci.yml) ([#164](https://github.com/Orkun174/token-learning-platform/pull/164)), [docker-compose.yml](https://github.com/Orkun174/token-learning-platform/blob/develop/docker-compose.yml) ([#165](https://github.com/Orkun174/token-learning-platform/pull/165)), [close-linked-issues.yml](https://github.com/Orkun174/token-learning-platform/blob/develop/.github/workflows/close-linked-issues.yml) ([#166](https://github.com/Orkun174/token-learning-platform/pull/166)) |
+| D3 | Automated unit tests with at least 50% coverage | #155 | – | Berat Nur Yücesoy (beratycsy) | CI coverage report |
+
 ## Sprint 2 – Requirements and Architecture
 
 - **Milestone:** [Sprint 2](https://github.com/Orkun174/token-learning-platform/milestone/1) (due November 24, 2026)

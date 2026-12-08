@@ -225,7 +225,7 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - US-05: `GET /api/wallet/transactions` lists entries newest first and returns 400 for a limit outside 1–100.
 - US-09: `POST /api/bookings` copies `tokenCost` from the listing (BR-01) and rejects past start times (400), own lessons (403 `SELF_BOOKING_NOT_ALLOWED`), the repeated-lesson limit (403 `REPEAT_LIMIT_REACHED`, BR-12), taken slots (409 `SLOT_UNAVAILABLE`) and low balances (409 `INSUFFICIENT_TOKENS`).
 - US-10: `POST /api/bookings/{bookingId}/confirm` sets `CONFIRMED` and records `ESCROW_HOLD` as one unit; a booking that is not `PENDING` returns 409 `INVALID_STATUS_TRANSITION`, and concurrent confirmations hold the tokens only once.
-- Added 70 unit tests and 7 end-to-end API tests; unit coverage of the API is 96% of statements, above the 50% CI gate.
+- Added 72 unit tests and 7 end-to-end API tests; unit coverage of the API is 96% of statements, above the 50% CI gate.
 
 **Known limitations and follow-ups:**
 

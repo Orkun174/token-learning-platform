@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { AuthTokenService, DEVELOPMENT_SECRET } from './auth-token.service';
+import { AuthTokenService } from './auth-token.service';
+
+const TEST_SECRET = 'unit-test-secret';
 
 const ENV_KEYS = ['JWT_SECRET', 'JWT_TTL_MINUTES', 'NODE_ENV'] as const;
 
@@ -41,6 +43,27 @@ describe('AuthTokenService (ADR-07)', () => {
     const token = service.sign({ userId: 'usr-1', role: 'ADMIN' });
 
     expect(service.verify(token)).toEqual({ userId: 'usr-1', role: 'ADMIN' });
+  });
+
+  it('generates a random secret per instance outside production', () => {
+    const token = new AuthTokenService().sign({
+      userId: 'usr-1',
+      role: 'USER',
+    });
+    expect(new AuthTokenService().verify(token)).toBeNull();
+  });
+
+  it('accepts a token forged with JWT_SECRET only when the secrets match', () => {
+    process.env.JWT_SECRET = TEST_SECRET;
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT' },
+      { sub: 'usr-9', role: 'USER', iat: 0, exp: 9_999_999_999 },
+      TEST_SECRET,
+    );
+    expect(new AuthTokenService().verify(token)).toEqual({
+      userId: 'usr-9',
+      role: 'USER',
+    });
   });
 
   it('rejects tokens signed with another secret', () => {
@@ -95,7 +118,7 @@ describe('AuthTokenService (ADR-07)', () => {
       forge(
         { alg: 'none', typ: 'JWT' },
         { sub: 'usr-1', role: 'USER', iat: 0, exp: 9_999_999_999 },
-        DEVELOPMENT_SECRET,
+        TEST_SECRET,
       ),
     ],
     [
@@ -103,7 +126,7 @@ describe('AuthTokenService (ADR-07)', () => {
       forge(
         { alg: 'HS256', typ: 'JWT' },
         { sub: 'usr-1', role: 'ROOT', iat: 0, exp: 9_999_999_999 },
-        DEVELOPMENT_SECRET,
+        TEST_SECRET,
       ),
     ],
     [
@@ -111,20 +134,21 @@ describe('AuthTokenService (ADR-07)', () => {
       forge(
         { alg: 'HS256', typ: 'JWT' },
         { role: 'USER', iat: 0, exp: 9_999_999_999 },
-        DEVELOPMENT_SECRET,
+        TEST_SECRET,
       ),
     ],
     [
       'a token whose payload is not JSON',
       (() => {
         const data = `${encode({ alg: 'HS256', typ: 'JWT' })}.${Buffer.from('not-json').toString('base64url')}`;
-        const sig = createHmac('sha256', DEVELOPMENT_SECRET)
+        const sig = createHmac('sha256', TEST_SECRET)
           .update(data)
           .digest('base64url');
         return `${data}.${sig}`;
       })(),
     ],
   ])('returns null for %s', (_label, token) => {
+    process.env.JWT_SECRET = TEST_SECRET;
     const service = new AuthTokenService();
     if (token === 'TAMPER') {
       const [header, , signature] = service

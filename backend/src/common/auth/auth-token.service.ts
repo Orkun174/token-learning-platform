@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export type UserRole = 'USER' | 'ADMIN';
 
@@ -15,8 +15,6 @@ interface JwtPayload {
   exp: number;
 }
 
-/** Used only outside production so local runs and tests need no setup. */
-export const DEVELOPMENT_SECRET = 'dev-token-learning-secret';
 /** Default of `JWT_TTL_MINUTES`, see docs/architecture/deployment.md. */
 export const DEFAULT_TTL_MINUTES = 60;
 
@@ -28,7 +26,9 @@ function readSecret(): string {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET must be set when NODE_ENV is production');
   }
-  return DEVELOPMENT_SECRET;
+  // Outside production a random per-process secret lets local runs and tests
+  // start without setup; tokens then stop working when the process restarts.
+  return randomBytes(32).toString('base64url');
 }
 
 function readTtlSeconds(): number {

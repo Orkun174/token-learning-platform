@@ -6,7 +6,7 @@
 - **Team:** Team 6
 - **Sprint:** Sprint 3
 - **Responsible Role:** QA Engineer
-- **Related Issues:** #155, #176
+- **Related Issues:** #155, #176, #181
 - **Status:** Planned
 
 ## 1. Objective
@@ -87,6 +87,7 @@ will be recorded separately in the Sprint 3 test report.
 | TC-11 | Valid subject and level | Suggested price and limits returned |
 | TC-12 | Missing subject | 400 Bad Request |
 | TC-13 | Missing level | 400 Bad Request |
+| TC-36 | No existing lessons for the selected subject and level | Default suggested price and valid price limits returned |
 
 ### 4.5 US-07 - Lesson Creation (#114)
 
@@ -105,6 +106,15 @@ will be recorded separately in the Sprint 3 test report.
 | TC-19 | No matching lessons | Empty list returned |
 | TC-20 | Invalid date input | 400 Bad Request |
 | TC-21 | Matching lesson returned | Correct price indicator included |
+| TC-37 | Price below 90% of suggested price | BELOW_AVERAGE |
+| TC-38 | Price exactly 90% of suggested price | AROUND_AVERAGE |
+| TC-39 | Price equal to suggested price | AROUND_AVERAGE |
+| TC-40 | Price exactly 110% of suggested price | AROUND_AVERAGE |
+| TC-41 | Price above 110% of suggested price | ABOVE_AVERAGE |
+
+The default price and price indicator boundaries will be
+verified against the approved business rules and the backend
+implementation.
 
 ### 4.7 US-09 - Booking Request (#116)
 
@@ -171,18 +181,34 @@ corresponding screens become available:
 
 - Successful and unsuccessful authentication.
 - Correct display of wallet balances.
-- Lesson search and empty search results.
+- Lesson search filters and empty search results.
 - Lesson creation form validation.
+- Suggested price and allowed price boundaries.
 - Booking request and confirmation interactions.
+- Booking cancellation and status filtering.
+- Authorization headers and unauthorized responses.
 - Clear error messages for failed API requests.
+- Network failure handling.
 
 Responsive layout and browser compatibility checks will
 supplement automated component tests.
 
+Mock API responses will be used in frontend unit and component
+tests. These tests do not replace backend integration tests.
+
 ## 7. Coverage and Continuous Integration
 
-The minimum line coverage requirement is 50% for both the
-API and web applications, measured separately.
+The minimum coverage threshold is 50% for both the API
+and web applications, measured separately.
+
+The CI pipeline enforces this threshold for all four metrics:
+
+| Coverage Metric | Minimum Threshold |
+| --- | --- |
+| Lines | 50% |
+| Statements | 50% |
+| Functions | 50% |
+| Branches | 50% |
 
 The CI pipeline will execute lint, build, unit tests, and
 the configured API tests.
@@ -193,6 +219,9 @@ the overall coverage requirement is already satisfied.
 
 A failed test or coverage gate must be investigated before
 the affected changes are accepted.
+
+High code coverage alone does not guarantee that all
+functional requirements and business rules are satisfied.
 
 ## 8. Test Data and Environment
 
@@ -242,7 +271,8 @@ when:
 - Every implemented MVP module has relevant automated tests.
 - Valid inputs, invalid inputs, and edge cases are covered.
 - Required automated tests pass successfully.
-- API and web line coverage reach at least 50% separately.
+- API and web coverage reach at least 50% separately for
+  lines, statements, functions, and branches.
 - Blocking defects are resolved.
 - Coverage reports and a passing CI run are linked in
   [the deliverables index](README.md).
@@ -254,3 +284,4 @@ when:
 - [Non-Functional Requirements](nfr-quality.md)
 - [OpenAPI Specification](../openapi.yaml)
 - [Deliverables Index](README.md)
+- [Test Strategy Review](https://github.com/Orkun174/token-learning-platform/pull/177)

@@ -75,7 +75,8 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `DATABASE_URL` | api, worker | `postgresql://app:***@db:5432/tokens` | Database connection |
 | `JWT_SECRET` | api | (secret) | Signs the access tokens |
 | `JWT_TTL_MINUTES` | api | `60` | Lifetime of an access token |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID` | api | (from the provider) | OAuth sign-in |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID` | api | (from the provider) | OAuth sign-in; when `GOOGLE_CLIENT_ID` is set, Google tokens issued to other applications are rejected |
+| `AUTH_PROVIDER_MODE` | api | `oauth` or `stub` | `oauth` checks sign-in tokens with Google and GitHub (always used in production); `stub` accepts any token except `invalid…`/`expired…` for local runs and tests (default outside production) |
 | `VIDEO_PROVIDER` | api | `stub`, `zoom` or `meet` | Chooses the meeting adapter |
 | `EMAIL_PROVIDER` | api, worker | `stub` or `smtp` | Chooses the email adapter |
 | `SMTP_URL` | api, worker | `smtp://mailpit:1025` | Email server |

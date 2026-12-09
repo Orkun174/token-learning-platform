@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
+import { LessonCompletionScheduler } from './../src/bookings/lesson-completion.scheduler';
 import { LessonsService } from './../src/lessons/lessons.service';
 
 interface AuthSessionBody {
@@ -210,6 +211,76 @@ describe('API (e2e)', () => {
       .get('/api/wallet/transactions?limit=abc')
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .expect(400);
+  });
+
+  it('completes a lesson 24 hours after it ends and pays the educator once (US-12)', async () => {
+    const server = app.getHttpServer();
+    const login = async (provider: string, token: string) =>
+      (
+        await request(server)
+          .post('/api/auth/login')
+          .send({ provider, token })
+          .expect(200)
+      ).body as AuthSessionBody;
+    const educator = await login('github', 'gho_us12_educator');
+    const pupil = await login('google', 'goog_us12_pupil');
+
+    const lesson = lessonsService.registerLesson({
+      educatorId: educator.userId,
+      subject: 'Databases',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 6,
+    });
+    const booking = (
+      await request(server)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .send({ lessonId: lesson.id, startsAt: '2099-12-22T14:00:00Z' })
+        .expect(201)
+    ).body as BookingBody;
+    const confirmed = (
+      await request(server)
+        .post(`/api/bookings/${booking.id}/confirm`)
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200)
+    ).body as BookingBody;
+    expect(confirmed.disputeDeadline).toBe('2099-12-23T15:00:00.000Z');
+
+    // Run the scheduled job as it would run after the dispute window, twice.
+    const scheduler = app.get(LessonCompletionScheduler);
+    const afterWindow = new Date('2099-12-23T15:00:00.000Z');
+    await expect(scheduler.runOnce(afterWindow)).resolves.toBe(1);
+    await expect(scheduler.runOnce(afterWindow)).resolves.toBe(0);
+
+    await request(server)
+      .get(`/api/bookings/${booking.id}`)
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200)
+      .expect((res) =>
+        expect((res.body as BookingBody).status).toBe('COMPLETED'),
+      );
+
+    await request(server)
+      .get('/api/wallet/balance')
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .expect(200)
+      .expect({ userId: educator.userId, tokenBalance: 16, heldTokens: 0 });
+    await request(server)
+      .get('/api/wallet/balance')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200)
+      .expect({ userId: pupil.userId, tokenBalance: 4, heldTokens: 0 });
+
+    const educatorEntries = (
+      await request(server)
+        .get('/api/wallet/transactions')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200)
+    ).body as Array<{ type: string; amount: number; bookingId: string }>;
+    expect(educatorEntries.filter((e) => e.type === 'ESCROW_RELEASE')).toEqual([
+      expect.objectContaining({ amount: 6, bookingId: booking.id }),
+    ]);
   });
 
   describe('error cases over HTTP', () => {

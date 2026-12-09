@@ -81,6 +81,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `SMTP_URL` | api, worker | `smtp://mailpit:1025` | Email server |
 | `WELCOME_GRANT_TOKENS` | api | `10` | Welcome balance (FR-06) |
 | `DISPUTE_WINDOW_HOURS` | api, worker | `24` | Time after the lesson end until `disputeDeadline` (BR-08) |
+| `AUTO_COMPLETE_INTERVAL_SECONDS` | api | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `api` while bookings are kept in memory and moves to `worker` with the PostgreSQL store |
 | `REPEAT_BOOKING_LIMIT` | api | `3` | Bookings with the same educator per 30 days (BR-12) |
 | `PUBLIC_BASE_URL` | api, worker | `https://localhost` | Links in emails |
 

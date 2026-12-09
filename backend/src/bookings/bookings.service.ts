@@ -309,6 +309,73 @@ export class BookingsService {
     });
   }
 
+  /**
+   * US-12 (T-19, T-20): Complete every CONFIRMED booking whose dispute window
+   * (`disputeDeadline` = endsAt + 24 h) has passed without a dispute, and pay
+   * the educator with one ESCROW_RELEASE. Disputed, cancelled and pending
+   * bookings are left alone.
+   *
+   * Safe to run repeatedly and in parallel: each booking is completed under
+   * its lock and the status is checked again inside it, and the ledger key
+   * `release:{bookingId}` stops a second payment. With PostgreSQL the
+   * selection becomes `SELECT ... FOR UPDATE SKIP LOCKED` (ADR-03).
+   *
+   * Returns the bookings completed by this run; a booking that fails is
+   * skipped and reported in `failed` so the others still complete.
+   */
+  async completeDueBookings(now: Date = new Date()): Promise<{
+    completed: Booking[];
+    failed: Array<{ bookingId: string; error: unknown }>;
+  }> {
+    const nowMs = now.getTime();
+    const dueIds = [...this.bookingsById.values()]
+      .filter((booking) => this.isDueForCompletion(booking, nowMs))
+      .map((booking) => booking.id);
+
+    const completed: Booking[] = [];
+    const failed: Array<{ bookingId: string; error: unknown }> = [];
+
+    for (const bookingId of dueIds) {
+      try {
+        const result = await this.withBookingLock(bookingId, () => {
+          const booking = this.bookingsById.get(bookingId);
+          // Re-check under the lock: a dispute or another run may have won.
+          if (!booking || !this.isDueForCompletion(booking, nowMs)) {
+            return null;
+          }
+
+          // Atomic unit: if the release throws, the booking stays CONFIRMED
+          // and the next run tries again.
+          this.walletService.releaseEscrow(
+            booking.pupilId,
+            booking.educatorId,
+            booking.id,
+            booking.tokenCost,
+          );
+
+          const done: Booking = { ...booking, status: 'COMPLETED' };
+          this.bookingsById.set(booking.id, done);
+          return { ...done };
+        });
+        if (result) {
+          completed.push(result);
+        }
+      } catch (error) {
+        failed.push({ bookingId, error });
+      }
+    }
+
+    return { completed, failed };
+  }
+
+  private isDueForCompletion(booking: Booking, nowMs: number): boolean {
+    return (
+      booking.status === 'CONFIRMED' &&
+      booking.disputeDeadline !== null &&
+      Date.parse(booking.disputeDeadline) <= nowMs
+    );
+  }
+
   private hasReachedRepeatLimit(
     pupilId: string,
     educatorId: string,

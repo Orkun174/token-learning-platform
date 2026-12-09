@@ -116,6 +116,41 @@ export class WalletService {
   }
 
   /**
+   * US-12 (T-20): Pay the educator for a completed lesson by moving the held
+   * tokens from the pupil's HELD account to the educator's AVAILABLE account.
+   * Idempotent via uniqueKey `release:{bookingId}`: a repeated call records
+   * nothing and returns `released: false`.
+   */
+  releaseEscrow(
+    pupilId: string,
+    educatorId: string,
+    bookingId: string,
+    tokenCost: number,
+  ): { released: boolean; transaction: LedgerTransactionRecord } {
+    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
+    const educatorWallet = this.ledgerStore.ensureUserWallet(educatorId);
+    const result = this.ledgerStore.recordTransaction({
+      type: 'ESCROW_RELEASE',
+      uniqueKey: `release:${bookingId}`,
+      bookingId,
+      createdBy: 'SYSTEM',
+      entries: [
+        {
+          walletId: pupilWallet.id,
+          account: 'HELD',
+          amount: -tokenCost,
+        },
+        {
+          walletId: educatorWallet.id,
+          account: 'AVAILABLE',
+          amount: tokenCost,
+        },
+      ],
+    });
+    return { released: result.applied, transaction: result.transaction };
+  }
+
+  /**
    * US-05 (T-29, T-30): List ledger entries newest first with a validated limit (1–100).
    */
   listTransactions(

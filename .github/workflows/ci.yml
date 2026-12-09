@@ -1,7 +1,7 @@
 name: CI
 
 # Lint, build and unit tests with a 50% coverage gate for the API and the
-# web application (issues #158 and #159).
+# web application (#158, #159), and a Docker Compose smoke test (#157).
 on:
   pull_request:
     branches: [develop, main]
@@ -104,3 +104,50 @@ jobs:
           name: coverage-web
           path: web/coverage/
           if-no-files-found: ignore
+
+  docker:
+    name: Docker – compose build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the platform with one command
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke test through Nginx
+        run: |
+          set -e
+          # Port 80 redirects to HTTPS.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
+          # The web application is served.
+          curl -fsSk https://localhost/ | grep -q '<div id="root">'
+          # The API answers through the reverse proxy.
+          curl -fsSk https://localhost/api/health | tee /dev/stderr | grep -q '"status":"ok"'
+          # The worker is running.
+          test "$(docker compose ps worker --format '{{.State}}')" = "running"
+          # The API can call out, as sign-in checks tokens with Google and GitHub.
+          docker compose exec -T api node -e "fetch('https://api.github.com').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+          # The database has no route out of the internal network.
+          if docker compose exec -T db wget -q -T 5 --spider http://1.1.1.1; then
+            echo "db can reach the internet" >&2; exit 1
+          fi
+          echo "### Docker smoke test passed" >> "$GITHUB_STEP_SUMMARY"
+          docker compose ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop the platform
+        if: always()
+        run: docker compose down -v

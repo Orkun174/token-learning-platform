@@ -1,10 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { AuthTokenService, UserRole } from '../common/auth/auth-token.service';
 import { ProblemException } from '../common/problem.exception';
 import { WalletService } from '../wallet/wallet.service';
+import { AuthProvider, ProviderVerifier } from './provider-verifier';
 
-export type AuthProvider = 'google' | 'github';
+export type { AuthProvider } from './provider-verifier';
 
 export interface LoginRequestDto {
   provider?: unknown;
@@ -37,13 +37,15 @@ export class AuthService {
   constructor(
     private readonly authTokenService: AuthTokenService,
     private readonly walletService: WalletService,
+    private readonly providerVerifier: ProviderVerifier,
   ) {}
 
   /**
-   * US-01 / US-03 (T-06, T-07): Sign in with an OAuth provider token and grant
-   * a one-time WELCOME_GRANT on first sign-in.
+   * US-01 (T-01, T-02) and US-03: verify the OAuth provider token with the
+   * provider, create the user on first sign-in, grant the one-time
+   * WELCOME_GRANT and return a session.
    */
-  login(body: LoginRequestDto): AuthSession {
+  async login(body: LoginRequestDto): Promise<AuthSession> {
     if (
       !body ||
       typeof body.provider !== 'string' ||
@@ -60,20 +62,14 @@ export class AuthService {
     }
 
     const provider = body.provider as AuthProvider;
-    const token = body.token.trim();
+    const identity = await this.providerVerifier.verify(
+      provider,
+      body.token.trim(),
+    );
 
-    // OAuth provider verification stub (ADR-06): reject explicitly invalid tokens.
-    if (token === 'invalid' || token.startsWith('invalid_')) {
-      throw new ProblemException(
-        HttpStatus.UNAUTHORIZED,
-        'Invalid provider token',
-        'INVALID_PROVIDER_TOKEN',
-        'The OAuth provider token is invalid or expired',
-      );
-    }
-
-    const providerSubject = this.resolveProviderSubject(provider, token);
-    const identityKey = `${provider}:${providerSubject}`;
+    // The lookup and the insert run without an await in between, so two
+    // parallel first sign-ins of the same account cannot create two users.
+    const identityKey = `${identity.provider}:${identity.subject}`;
     let user = this.usersByIdentity.get(identityKey);
     let isNewUser = false;
 
@@ -81,8 +77,8 @@ export class AuthService {
       this.userCounter += 1;
       user = {
         id: `usr-${this.userCounter}`,
-        provider,
-        providerSubject,
+        provider: identity.provider,
+        providerSubject: identity.subject,
         role: 'USER',
         createdAt: new Date().toISOString(),
       };
@@ -102,15 +98,5 @@ export class AuthService {
       role: user.role,
       isNewUser,
     };
-  }
-
-  private resolveProviderSubject(
-    provider: AuthProvider,
-    token: string,
-  ): string {
-    return createHash('sha256')
-      .update(`${provider}:${token}`)
-      .digest('hex')
-      .slice(0, 16);
   }
 }

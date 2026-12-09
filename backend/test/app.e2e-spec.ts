@@ -235,7 +235,7 @@ describe('API (e2e)', () => {
       };
     }
 
-    it('POST /api/auth/login returns 400 for a bad body and 401 for an invalid provider token', async () => {
+    it('POST /api/auth/login returns 400 for a bad body and 401 for an invalid or expired provider token (US-01 T-03)', async () => {
       await request(app.getHttpServer())
         .post('/api/auth/login')
         .send({ provider: 'facebook', token: 'abc' })
@@ -245,6 +245,12 @@ describe('API (e2e)', () => {
       await request(app.getHttpServer())
         .post('/api/auth/login')
         .send({ provider: 'google', token: 'invalid_expired' })
+        .expect(401)
+        .expect(expectCode('INVALID_PROVIDER_TOKEN'));
+
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ provider: 'github', token: 'expired_token' })
         .expect(401)
         .expect(expectCode('INVALID_PROVIDER_TOKEN'));
     });

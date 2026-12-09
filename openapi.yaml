@@ -339,6 +339,12 @@ paths:
     post:
       tags: [Bookings]
       summary: Cancel a booking and refund held tokens
+      description: >-
+        Either participant can cancel. A PENDING booking becomes CANCELLED
+        without a ledger entry. A CONFIRMED booking can be cancelled before the
+        lesson starts; it becomes CANCELLED and one ESCROW_REFUND returns the
+        held tokens to the pupil. Any other status, or a lesson that has already
+        started, returns 409 INVALID_STATUS_TRANSITION.
       operationId: cancelBooking
       responses:
         '200':

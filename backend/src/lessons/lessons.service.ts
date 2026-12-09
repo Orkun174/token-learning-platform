@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PriceSuggestion, priceRange, suggestPrice } from './pricing';
 
 export type LessonLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 
@@ -55,5 +56,19 @@ export class LessonsService {
       return undefined;
     }
     return lesson;
+  }
+
+  getPriceSuggestion(subject: string, level: LessonLevel): PriceSuggestion {
+    const wanted = subject.toLowerCase();
+    const prices = [...this.lessonsById.values()]
+      .filter(
+        (lesson) =>
+          lesson.active &&
+          lesson.level === level &&
+          lesson.subject.trim().toLowerCase() === wanted,
+      )
+      .map((lesson) => lesson.price);
+    const suggestedPrice = suggestPrice(prices);
+    return { subject, level, suggestedPrice, ...priceRange(suggestedPrice) };
   }
 }

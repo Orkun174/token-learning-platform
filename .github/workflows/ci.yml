@@ -171,6 +171,12 @@ jobs:
           curl -fsSk https://localhost/api/health | tee /dev/stderr | grep -q '"status":"ok"'
           # The worker is running.
           test "$(docker compose ps worker --format '{{.State}}')" = "running"
+          # The API can call out, as sign-in checks tokens with Google and GitHub.
+          docker compose exec -T api node -e "fetch('https://api.github.com').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+          # The database has no route out of the internal network.
+          if docker compose exec -T db wget -q -T 5 --spider http://1.1.1.1; then
+            echo "db can reach the internet" >&2; exit 1
+          fi
           echo "### Docker smoke test passed" >> "$GITHUB_STEP_SUMMARY"
           docker compose ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}' >> "$GITHUB_STEP_SUMMARY"
 

@@ -16,7 +16,8 @@ x-api-env: &api-env
   SMTP_URL: ${SMTP_URL}
   WELCOME_GRANT_TOKENS: ${WELCOME_GRANT_TOKENS}
   DISPUTE_WINDOW_HOURS: ${DISPUTE_WINDOW_HOURS}
-  REPEAT_BOOKING_LIMIT: ${REPEAT_BOOKING_LIMIT}
+  REPEAT_LESSON_LIMIT: ${REPEAT_LESSON_LIMIT}
+  REPEAT_LESSON_WINDOW_DAYS: ${REPEAT_LESSON_WINDOW_DAYS}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
 
 services:
@@ -43,7 +44,8 @@ services:
     environment: *api-env
     volumes:
       - uploads:/app/uploads
-    networks: [internal]
+    # edge gives outbound HTTPS (OAuth token checks, video, SMTP); no ports are published.
+    networks: [internal, edge]
     depends_on:
       db:
         condition: service_healthy
@@ -60,7 +62,7 @@ services:
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
     environment: *api-env
-    networks: [internal]
+    networks: [internal, edge]
     depends_on:
       db:
         condition: service_healthy
@@ -94,7 +96,9 @@ volumes:
   uploads:
 
 networks:
-  # db, api and worker cannot be reached from outside the host (NFR-04, NFR-06).
+  # internal has no route out: db is only on this network, so it is never reachable
+  # from outside and cannot reach the internet (NFR-04, NFR-06). api and worker also
+  # join edge for outbound calls, but only web publishes ports.
   internal:
     internal: true
   edge:

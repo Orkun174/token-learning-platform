@@ -18,8 +18,8 @@ flowchart TB
             web["<b>web</b><br/>[Container: nginx:1.27-alpine]<br/>Built web application files,<br/>TLS certificate, reverse proxy<br/>Ports 443 and 80 published"]
         end
         subgraph internal ["Network: internal (not reachable from outside)"]
-            api["<b>api</b><br/>[Container: node:20-alpine]<br/>NestJS API, port 3000<br/>Runs database migrations on start"]
-            worker["<b>worker</b><br/>[Container: node:20-alpine]<br/>Same image as api,<br/>started with the worker command"]
+            api["<b>api</b><br/>[Container: node:24-alpine]<br/>NestJS API, port 3000<br/>Runs database migrations on start"]
+            worker["<b>worker</b><br/>[Container: node:24-alpine]<br/>Same image as api,<br/>started with the worker command"]
             db[("<b>db</b><br/>[Container: postgres:16-alpine]<br/>Port 5432")]
             mail["<b>mailpit</b><br/>[Container: axllent/mailpit]<br/>Email stub, development profile only"]
         end
@@ -59,7 +59,7 @@ flowchart TB
 | Service | Image | Ports | Volumes | Restart and health |
 |---|---|---|---|---|
 | `web` | `nginx:1.27-alpine` with the built web application copied in | 443 and 80 published; 80 redirects to 443 | TLS certificate mounted read-only | `restart: unless-stopped`; starts after `api` is healthy |
-| `api` | Project image built from `backend/Dockerfile` on `node:20-alpine` | 3000, internal only | `uploads` mounted at `/app/uploads` | Health check `GET /api/health`; waits for a healthy `db` |
+| `api` | Project image built from `backend/Dockerfile` on `node:24-alpine` | 3000, internal only | `uploads` mounted at `/app/uploads` | Health check `GET /api/health`; waits for a healthy `db` |
 | `worker` | Same image as `api`, command `node dist/worker.js` | None | None | `restart: unless-stopped`; waits for a healthy `db` |
 | `db` | `postgres:16-alpine` | 5432, internal only | `pgdata` mounted at `/var/lib/postgresql/data` | Health check `pg_isready` |
 | `mailpit` | `axllent/mailpit` | 8025 (web inbox) on localhost only | None | Only in the `dev` Compose profile |

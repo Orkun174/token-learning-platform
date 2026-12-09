@@ -48,6 +48,81 @@ describe('API (e2e)', () => {
       );
   });
 
+  it('POST /api/bookings/:id/cancel refunds a confirmed booking once and rejects a second cancel (US-11)', async () => {
+    const server = app.getHttpServer();
+    const login = async (provider: string, token: string) =>
+      (
+        await request(server)
+          .post('/api/auth/login')
+          .send({ provider, token })
+          .expect(200)
+      ).body as AuthSessionBody;
+    const educator = await login('github', 'gho_us11_educator');
+    const pupil = await login('google', 'goog_us11_pupil');
+    const lesson = lessonsService.registerLesson({
+      educatorId: educator.userId,
+      subject: 'Statistics',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 7,
+    });
+    const booking = (
+      await request(server)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .send({ lessonId: lesson.id, startsAt: '2099-12-24T09:00:00Z' })
+        .expect(201)
+    ).body as BookingBody;
+    await request(server)
+      .post(`/api/bookings/${booking.id}/confirm`)
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .expect(200);
+
+    await request(server)
+      .post(`/api/bookings/${booking.id}/cancel`)
+      .expect(401);
+
+    await request(server)
+      .post(`/api/bookings/${booking.id}/cancel`)
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body as BookingBody).toMatchObject({
+          id: booking.id,
+          status: 'CANCELLED',
+          meetingLink: null,
+        });
+      });
+
+    await request(server)
+      .post(`/api/bookings/${booking.id}/cancel`)
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .expect(409)
+      .expect((res) =>
+        expect((res.body as { code: string }).code).toBe(
+          'INVALID_STATUS_TRANSITION',
+        ),
+      );
+
+    await request(server)
+      .get('/api/wallet/balance')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200)
+      .expect({ userId: pupil.userId, tokenBalance: 10, heldTokens: 0 });
+
+    const pupilEntries = (
+      await request(server)
+        .get('/api/wallet/transactions')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .expect(200)
+    ).body as Array<{ type: string; amount: number; bookingId: string }>;
+    expect(pupilEntries[0]).toMatchObject({
+      type: 'ESCROW_REFUND',
+      amount: 7,
+      bookingId: booking.id,
+    });
+  });
+
   it('GET /api/wallet/balance returns 401 without a valid bearer token (US-04 / T-05)', async () => {
     await request(app.getHttpServer())
       .get('/api/wallet/balance')

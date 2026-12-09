@@ -52,6 +52,39 @@ export class WalletService {
   }
 
   /**
+   * US-11 (T-21): Return the held tokens of a cancelled booking to the pupil
+   * by moving them from HELD back to AVAILABLE in one balanced transaction.
+   * Idempotent via uniqueKey `refund:{bookingId}`: a repeated call records
+   * nothing and returns `refunded: false`.
+   */
+  refundEscrow(
+    pupilId: string,
+    bookingId: string,
+    tokenCost: number,
+  ): { refunded: boolean; transaction: LedgerTransactionRecord } {
+    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
+    const result = this.ledgerStore.recordTransaction({
+      type: 'ESCROW_REFUND',
+      uniqueKey: `refund:${bookingId}`,
+      bookingId,
+      createdBy: 'USER',
+      entries: [
+        {
+          walletId: pupilWallet.id,
+          account: 'HELD',
+          amount: -tokenCost,
+        },
+        {
+          walletId: pupilWallet.id,
+          account: 'AVAILABLE',
+          amount: tokenCost,
+        },
+      ],
+    });
+    return { refunded: result.applied, transaction: result.transaction };
+  }
+
+  /**
    * US-10 (T-17): Move pupil tokens from AVAILABLE to HELD in a single balanced transaction.
    * Idempotent via uniqueKey `hold:{bookingId}`.
    */

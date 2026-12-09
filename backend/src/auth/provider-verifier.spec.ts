@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
 import {
   createProviderVerifier,
@@ -287,5 +287,67 @@ describe('readProviderMode / createProviderVerifier', () => {
       createProviderVerifier({ AUTH_PROVIDER_MODE: 'oauth' }),
     ).toBeInstanceOf(OAuthProviderVerifier);
     expect(createProviderVerifier({})).toBeInstanceOf(StubProviderVerifier);
+  });
+
+  it('turns Google sign-in off in production while GOOGLE_CLIENT_ID is missing', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const verifier = createProviderVerifier({ NODE_ENV: 'production' });
+
+    await expectProblem(
+      verifier.verify('google', 'ya29.token'),
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'PROVIDER_UNAVAILABLE',
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('GOOGLE_CLIENT_ID is not set'),
+    );
+    warn.mockRestore();
+  });
+
+  it('never calls Google without a client id when the client id is required', async () => {
+    const fetchMock = fakeFetch(jsonResponse(200, { sub: '1' }));
+    const verifier = new OAuthProviderVerifier(
+      fetchMock as never,
+      undefined,
+      true,
+    );
+
+    await expectProblem(
+      verifier.verify('google', 'ya29.token'),
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'PROVIDER_UNAVAILABLE',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps GitHub sign-in working in production without GOOGLE_CLIENT_ID', async () => {
+    const fetchMock = fakeFetch(jsonResponse(200, { id: 42 }));
+    const verifier = new OAuthProviderVerifier(
+      fetchMock as never,
+      undefined,
+      true,
+    );
+
+    await expect(verifier.verify('github', 'gho_abc')).resolves.toEqual({
+      provider: 'github',
+      subject: '42',
+    });
+  });
+
+  it('accepts Google tokens of our own client in production', async () => {
+    const verifier = new OAuthProviderVerifier(
+      fakeFetch(
+        jsonResponse(200, { sub: '5', aud: 'our-client', exp: inOneHour() }),
+      ) as never,
+      'our-client',
+      true,
+    );
+
+    await expect(verifier.verify('google', 'ya29.ok')).resolves.toEqual({
+      provider: 'google',
+      subject: '5',
+    });
   });
 });

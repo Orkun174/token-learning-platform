@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { ProblemException } from '../common/problem.exception';
 
@@ -77,7 +77,10 @@ export function readProviderMode(
  * Verifies tokens with Google and GitHub (ADR-06):
  * - Google: the tokeninfo endpoint accepts both access tokens and ID tokens; an
  *   invalid or expired token is answered with 400. When `GOOGLE_CLIENT_ID` is
- *   set, the token must have been issued to that client.
+ *   set, the token must have been issued to that client. With
+ *   `requireGoogleClientId` (always in production) Google sign-in is turned
+ *   off while `GOOGLE_CLIENT_ID` is missing, so a token issued to another
+ *   application can never sign anyone in.
  * - GitHub: `GET /user` with the token; an invalid, revoked or expired token is
  *   answered with 401.
  */
@@ -86,6 +89,7 @@ export class OAuthProviderVerifier extends ProviderVerifier {
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly googleClientId:
       string | undefined = process.env.GOOGLE_CLIENT_ID?.trim() || undefined,
+    private readonly requireGoogleClientId = false,
   ) {
     super();
   }
@@ -97,6 +101,14 @@ export class OAuthProviderVerifier extends ProviderVerifier {
   }
 
   private async verifyGoogle(token: string): Promise<ProviderIdentity> {
+    if (this.requireGoogleClientId && !this.googleClientId) {
+      throw new ProblemException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'Provider unavailable',
+        'PROVIDER_UNAVAILABLE',
+        'Google sign-in is not configured on this server (GOOGLE_CLIENT_ID is not set)',
+      );
+    }
     // An ID token is a JWT (three dot-separated parts); anything else is an access token.
     const param = token.split('.').length === 3 ? 'id_token' : 'access_token';
     const url = `${GOOGLE_TOKENINFO_URL}?${param}=${encodeURIComponent(token)}`;
@@ -203,10 +215,15 @@ export class StubProviderVerifier extends ProviderVerifier {
 export function createProviderVerifier(
   env: NodeJS.ProcessEnv = process.env,
 ): ProviderVerifier {
-  return readProviderMode(env) === 'oauth'
-    ? new OAuthProviderVerifier(
-        fetch,
-        env.GOOGLE_CLIENT_ID?.trim() || undefined,
-      )
-    : new StubProviderVerifier();
+  if (readProviderMode(env) === 'stub') {
+    return new StubProviderVerifier();
+  }
+  const googleClientId = env.GOOGLE_CLIENT_ID?.trim() || undefined;
+  const isProduction = env.NODE_ENV === 'production';
+  if (isProduction && !googleClientId) {
+    new Logger('Auth').warn(
+      'GOOGLE_CLIENT_ID is not set: Google sign-in is turned off, GitHub sign-in still works',
+    );
+  }
+  return new OAuthProviderVerifier(fetch, googleClientId, isProduction);
 }

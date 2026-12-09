@@ -76,7 +76,7 @@ paths:
                 status: 401
                 code: INVALID_PROVIDER_TOKEN
         '503':
-          description: Google or GitHub could not be reached to verify the token
+          description: Google or GitHub could not be reached to verify the token, or Google sign-in is not configured on the server
           content:
             application/problem+json:
               schema:

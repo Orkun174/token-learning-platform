@@ -1,0 +1,104 @@
+# Token Learning Platform: starts the whole system with one command.
+#   cp .env.example .env
+#   docker compose up -d
+# Add `--profile dev` for the Mailpit email inbox on http://localhost:8025.
+# See docs/architecture/deployment.md.
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_TTL_MINUTES: ${JWT_TTL_MINUTES}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+  VIDEO_PROVIDER: ${VIDEO_PROVIDER}
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER}
+  SMTP_URL: ${SMTP_URL}
+  WELCOME_GRANT_TOKENS: ${WELCOME_GRANT_TOKENS}
+  DISPUTE_WINDOW_HOURS: ${DISPUTE_WINDOW_HOURS}
+  REPEAT_LESSON_LIMIT: ${REPEAT_LESSON_LIMIT}
+  REPEAT_LESSON_WINDOW_DAYS: ${REPEAT_LESSON_WINDOW_DAYS}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    image: token-learning-api:local
+    restart: unless-stopped
+    environment: *api-env
+    volumes:
+      - uploads:/app/uploads
+    # edge gives outbound HTTPS (OAuth token checks, video, SMTP); no ports are published.
+    networks: [internal, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    build: ./backend
+    image: token-learning-api:local
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment: *api-env
+    networks: [internal, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    image: token-learning-web:local
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      # Put a real certificate (tls.crt, tls.key) here on the demo server.
+      # Without one, a self-signed certificate for localhost is created.
+      - ${TLS_CERT_DIR:-./certs}:/etc/nginx/certs
+    networks: [internal, edge]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit
+    profiles: [dev]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [internal, edge]
+
+volumes:
+  pgdata:
+  uploads:
+
+networks:
+  # internal has no route out: db is only on this network, so it is never reachable
+  # from outside and cannot reach the internet (NFR-04, NFR-06). api and worker also
+  # join edge for outbound calls, but only web publishes ports.
+  internal:
+    internal: true
+  edge:

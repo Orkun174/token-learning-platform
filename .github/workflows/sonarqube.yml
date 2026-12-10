@@ -86,6 +86,8 @@ jobs:
           [ -n "$token" ] || { echo "No token returned" >&2; exit 1; }
           echo "::add-mask::$token"
           echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+          # The analysis token cannot manage quality gates; the next step uses the admin login.
+          echo "SONAR_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
 
       - name: Create the quality gate
         run: |
@@ -94,7 +96,7 @@ jobs:
           # and that gate would always pass with no conditions. This gate checks
           # the overall code instead; coverage matches the 50% CI gate.
           gate="Team 6 overall code"
-          sq() { curl -sf -u "$SONAR_TOKEN:" -X POST "$SONAR_HOST_URL/api/qualitygates/$1" "${@:2}" > /dev/null; }
+          sq() { curl -sSf -u "admin:$SONAR_ADMIN_PASSWORD" -X POST "$SONAR_HOST_URL/api/qualitygates/$1" "${@:2}" > /dev/null; }
           sq create --data-urlencode "name=$gate"
           cond() { sq create_condition --data-urlencode "gateName=$gate" -d "metric=$1" -d "op=$2" -d "error=$3"; }
           cond coverage LT 50

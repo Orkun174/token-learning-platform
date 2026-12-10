@@ -1,0 +1,55 @@
+# Operations Runbook
+
+How to start, check, back up, restore and recover the Token Learning Platform. It covers the rubric evidence for *deployment, data handling, and recovery* and NFR-19 to NFR-21. The containers, ports and variables are described in [deployment.md](architecture/deployment.md).
+
+All commands run from the repository root. On Windows, use Git Bash for the scripts.
+
+## 1. Start and stop
+
+| Task | Command |
+|---|---|
+| First start (one command, NFR-20) | `cp .env.example .env` then `docker compose up -d` |
+| Start with the email inbox | `docker compose --profile dev up -d` (Mailpit on <http://localhost:8025>) |
+| Start a published release without building | Set `API_IMAGE` and `WEB_IMAGE` in `.env` to the `ghcr.io/...:sprint-3` images, then `docker compose up -d --no-build` |
+| Stop, keep the data | `docker compose down` |
+| Stop and delete all data | `docker compose down -v` |
+
+The application is served on <https://localhost>. Without a mounted certificate the browser shows a warning for the self-signed one; accept it for local use.
+
+## 2. Check the system
+
+| Check | Command | Expected |
+|---|---|---|
+| Container state | `docker compose ps` | `db`, `api` and `web` are `healthy`; `worker` is `running` |
+| API health | `curl -k https://localhost/api/health` | `{"status":"ok",...}` |
+| Logs of one service | `docker compose logs -f api` | No repeated errors |
+
+## 3. Data handling
+
+- **Database:** PostgreSQL 16 in the `db` container. Its files are in the `pgdata` volume, so the data survives `docker compose down`, container rebuilds and updates.
+- **Uploaded files:** the `uploads` volume, mounted at `/app/uploads` in the `api` container.
+- **Network:** `db`, `api` and `worker` are on an internal network. Only `web` publishes ports 80 and 443 (NFR-04, NFR-06).
+- **Configuration:** every setting is in `.env`. No source code changes are needed between a laptop and the demo server (NFR-21).
+
+## 4. Backup and restore
+
+```bash
+scripts/backup.sh                       # writes backups/<timestamp>/db.dump and uploads.tar.gz
+scripts/restore.sh backups/<timestamp>  # replaces the current data with that backup
+```
+
+- `backup.sh` runs while the system is up. It uses `pg_dump` in custom format and a `tar` of the `uploads` volume.
+- `restore.sh` first stops `api` and `worker`, so no request sees half-restored data. It then restores the files and the database (`pg_restore --clean --single-transaction`), and starts both services again once they are healthy.
+- If the database restore fails, the transaction is rolled back and the database keeps its previous content. `api` and `worker` are started again in every case, so a failed restore never leaves the platform down.
+- `backups/` is not committed. Copy it off the host to keep a backup safe.
+
+## 5. Recovery
+
+| Failure | What happens | How to check it |
+|---|---|---|
+| The API or the worker crashes | `restart: unless-stopped` starts it again; `web` keeps serving the application | `docker compose exec api kill 1`, then `docker compose ps` shows `api` healthy again |
+| The database container is removed or recreated | The `pgdata` volume keeps the data | `docker compose up -d --force-recreate db` |
+| Data is deleted or corrupted | Restore the last backup | `scripts/restore.sh backups/<timestamp>` |
+| The host restarts | Docker starts every service again in dependency order | `docker compose ps` after the reboot |
+
+`scripts/recovery-check.sh` runs the first three scenarios on a running system. It writes test data, backs it up, deletes it, restores it, crashes the API, recreates the database container, and checks the result of each step. CI runs it on every pull request in the **Docker – compose build and smoke test** job. Run it before the demo to show the recovery steps live.

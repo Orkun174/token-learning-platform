@@ -16,7 +16,7 @@ Hiçbir kod veya doküman, bir GitHub Görevi (Issue) olmadan yazılamaz.
 
 1\. GitHub repomuzdaki üst menüden Projects sekmesine girin.
 
-2\. Güncel sprintin tahtasını açın (şu an: `Sprint 2 - Token Learning Platform`).
+2\. Güncel sprintin tahtasını açın (şu an: [`Sprint 3 - Token Learning Platform`](https://github.com/users/Orkun174/projects/3)).
 
 3\. Adınıza atanmış görevi bulun ve Todo kolonundan In Progress kolonuna sürükleyin.
 
@@ -46,8 +46,8 @@ git pull origin develop
 git checkout -b feature/USXX-kisa-aciklama
 (Örnek doğru dal adı: git checkout -b feature/US03-frontend-auth)
 
-Sprint 2 teslimleri için dal adında teslim kodunu kullanın: `feature/S2-DX-kisa-aciklama`
-(Örnek: git checkout -b feature/S2-D4-c4-diagrams). `USXX` kalıbı product backlog'daki user story'ler (US-01 … US-21) için kullanılır.
+Sprint teslimleri için dal adında sprint ve teslim kodunu kullanın: `feature/S3-DX-kisa-aciklama`
+(Örnek: git checkout -b feature/S3-D2-ci-pipeline). `USXX` kalıbı product backlog'daki user story'ler (US-01 … US-21) için kullanılır.
 
 
 ADIM 3: ZORUNLU FORMAT (Conventional Commits)
@@ -120,8 +120,38 @@ ADIM 6: Birleştirme (Merge) ve Dokümanlar
 
 
 -PR'lar "Squash and merge" ile birleştirilir. Böylece bir PR'daki tüm commitler develop dalında tek ve temiz bir commit olur.
--"Validate openapi.yaml" otomatik kontrolü (CI) geçmeyen PR birleştirilmez.
+-Zorunlu CI kontrollerinden (OpenAPI, doküman, API, Web ve Docker) biri bile geçmeyen PR birleştirilmez. Unit test coverage'ı %50'nin altına düşerse API ve Web kontrolleri başarısız olur.
 -Geçmiş yeniden yazılmaz: main ve develop dallarına force-push yapılmaz.
 -Sprint teslimat dokümanları docs/ klasörüne eklenir ve docs/README.md içindeki tabloya link verilir.
 -Sprint sonunda develop → main PR'ı açılır ve main üzerinde sprint etiketi (örn: sprint-1) atılır.
 
+
+
+
+## Projeyi Çalıştırma
+
+Gereksinimler: Node.js 24 LTS ve Docker (Compose v2).
+
+**Tüm platform tek komutla (Docker):**
+
+```bash
+cp .env.example .env
+docker compose up -d                  # https://localhost (self-signed sertifika)
+docker compose --profile dev up -d    # + Mailpit e-posta kutusu: http://localhost:8025
+docker compose down                   # -v eklenirse veritabanı da silinir
+```
+
+**Geliştirme (Docker olmadan):**
+
+```bash
+cd backend && npm ci && npm run start:dev   # API: http://localhost:3000/api
+cd web && npm ci && npm run dev             # Web: http://localhost:5173 (/api isteklerini 3000'e yönlendirir)
+```
+
+**Test ve coverage (PR açmadan önce):**
+
+```bash
+npm run lint && npm run test:cov   # backend/ veya web/ içinde; coverage %50'nin altındaysa başarısız olur
+```
+
+Yeni bir modül `backend/src/<modül>/` altına, testi (`*.spec.ts`) kodun yanına eklenir. Kurulum ayrıntıları: [docs/architecture/deployment.md](docs/architecture/deployment.md).

@@ -251,3 +251,16 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - The ledger and bookings are kept in memory until the PostgreSQL schema and Prisma migrations (ADR-03) are in `develop`. Moving them to the database is needed before the separate worker (US-12, ADR-05) can release escrow.
 - `POST /api/auth/login` and the lesson store are temporary stubs so the wallet and booking flow can be tested end to end. They are to be replaced by US-01 [#110](https://github.com/Orkun174/token-learning-platform/issues/110) and US-07 [#114](https://github.com/Orkun174/token-learning-platform/issues/114).
 - The repeated-lesson limit (default 5 bookings with the same educator within 30 days, set by `REPEAT_LESSON_LIMIT` and `REPEAT_LESSON_WINDOW_DAYS`) is not fixed in the SRS and needs the Product Owner's confirmation.
+
+### Yusuf Enes Perçi (Sprint 3)
+
+- **Role:** Scrum Master
+- **Deliverable owned:** Sprint 3 process: planning, stand-ups, project board tracking, retrospective, and Web MVP UI ([#153](https://github.com/Orkun174/token-learning-platform/issues/153))
+- **Pull requests:** [PR #179](https://github.com/Orkun174/token-learning-platform/pull/179), [PR #180](https://github.com/Orkun174/token-learning-platform/pull/180)
+- **Commits:** [commits by YusufEnes25](https://github.com/Orkun174/token-learning-platform/commits/develop?author=YusufEnes25)
+
+**Completed work:**
+
+- Facilitated Sprint 3 planning, recorded twice-weekly stand-ups, and maintained the Sprint 3 GitHub project board across `Todo`, `In Progress`, `In Review`, and `Done` columns ([docs/meetings/sprint-3-planning.md](docs/meetings/sprint-3-planning.md), [docs/meetings/sprint-3-standups.md](docs/meetings/sprint-3-standups.md), [PR #180](https://github.com/Orkun174/token-learning-platform/pull/180)).
+- Implemented the React + Vite + TypeScript Web MVP UI (`web/`) aligned with `openapi.yaml` and ADR-08, covering Google/GitHub OAuth sign-in (`01-sign-in`), wallet balance and ledger history (`03-wallet`), lesson search with filters and price indicators (`04-lesson-search`), lesson detail and booking requests (`05-lesson-detail`), educator listing creation with ±50% price guidance (`06-create-lesson`), and booking lifecycle management including confirmation, cancellation, disputes, and participant ratings (`07-my-bookings`) with Vitest integration tests ([PR #179](https://github.com/Orkun174/token-learning-platform/pull/179)).
+- Reviewed teammate pull requests on `develop` and tracked Sprint 3 deliverables and `CONTRIBUTIONS.md` completion across the team.

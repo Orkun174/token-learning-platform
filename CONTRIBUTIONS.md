@@ -228,7 +228,12 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - Added the backup, restore and recovery procedures with a recovery check in CI ([#171](https://github.com/Orkun174/token-learning-platform/issues/171)): https://github.com/Orkun174/token-learning-platform/pull/174
 - Added the SonarQube static-code analysis and technical-debt report with an overall-code quality gate ([#172](https://github.com/Orkun174/token-learning-platform/issues/172)): https://github.com/Orkun174/token-learning-platform/pull/175
 - Added the Sprint 3 deliverables index and the run instructions in the README ([#162](https://github.com/Orkun174/token-learning-platform/issues/162)): https://github.com/Orkun174/token-learning-platform/pull/167
-- Reviewed and merged the Sprint 3 pull requests into `develop` after CI passed.
+- Applied the Architect's review of the Compose set-up: the repeated-lesson limit variables, outbound network access for the `api` and `worker` services, and smoke-test checks that the API can reach the internet and the database cannot ([#165](https://github.com/Orkun174/token-learning-platform/pull/165)).
+- Reviewed teammates' Sprint 3 pull requests, ran the tests locally for code changes and approved them: [#177](https://github.com/Orkun174/token-learning-platform/pull/177), [#179](https://github.com/Orkun174/token-learning-platform/pull/179), [#180](https://github.com/Orkun174/token-learning-platform/pull/180) (corrections requested, then approved), [#182](https://github.com/Orkun174/token-learning-platform/pull/182) and [#194](https://github.com/Orkun174/token-learning-platform/pull/194).
+- Merged approved pull requests into `develop` after CI passed, including [#185](https://github.com/Orkun174/token-learning-platform/pull/185) and [#189](https://github.com/Orkun174/token-learning-platform/pull/189).
+- Corrected the US-01 owner in the product backlog: https://github.com/Orkun174/token-learning-platform/pull/187
+- Investigated the failed Docker smoke test on `develop` and made the outbound check independent of GitHub's rate limit for unauthenticated calls: https://github.com/Orkun174/token-learning-platform/pull/193
+- Made the Sprint 3 board public for the whole team and kept its cards in the right columns as pull requests were merged.
 
 ### Arda Eyce (Sprint 3)
 

@@ -18,3 +18,6 @@ coverage/
 
 # Local TLS certificates (self-signed or real)
 certs/
+
+# Test reports (JUnit)
+reports/

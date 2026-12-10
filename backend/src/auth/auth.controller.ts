@@ -8,7 +8,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() body: LoginRequestDto): AuthSession {
+  login(@Body() body: LoginRequestDto): Promise<AuthSession> {
     return this.authService.login(body);
   }
 }

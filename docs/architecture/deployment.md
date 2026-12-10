@@ -1,11 +1,11 @@
 # Deployment
 
 **Project:** Token-Based Peer-to-Peer Learning Platform
-**Sprint:** 2 – Requirements and Architecture
+**Sprint:** 2 – Requirements and Architecture (updated in Sprint 3 to match the Compose set-up, #157)
 **Owner:** Arda Eyce (Architect)
 **GitHub issue:** #98 (UML deployment diagram), part of #93
 
-The whole platform runs on one Docker host with Docker Compose. The same Compose file is used on a developer laptop and on the demo server; only the environment variables change (NFR-19, NFR-20, NFR-21). The implementation starts after this sprint, so image names, file names and default values below describe the planned set-up.
+The whole platform runs on one Docker host with Docker Compose. The same Compose file is used on a developer laptop and on the demo server; only the environment variables change (NFR-19, NFR-20, NFR-21). The set-up below matches `docker-compose.yml`, `backend/Dockerfile` and `web/Dockerfile`.
 
 ## 1. Deployment diagram
 
@@ -17,11 +17,13 @@ flowchart TB
         subgraph edge ["Network: edge"]
             web["<b>web</b><br/>[Container: nginx:1.27-alpine]<br/>Built web application files,<br/>TLS certificate, reverse proxy<br/>Ports 443 and 80 published"]
         end
-        subgraph internal ["Network: internal (not reachable from outside)"]
+        subgraph both ["Networks: internal and edge (no published ports, outbound access only)"]
             api["<b>api</b><br/>[Container: node:24-alpine]<br/>NestJS API, port 3000<br/>Runs database migrations on start"]
             worker["<b>worker</b><br/>[Container: node:24-alpine]<br/>Same image as api,<br/>started with the worker command"]
-            db[("<b>db</b><br/>[Container: postgres:16-alpine]<br/>Port 5432")]
             mail["<b>mailpit</b><br/>[Container: axllent/mailpit]<br/>Email stub, development profile only"]
+        end
+        subgraph internal ["Network: internal only (no route in or out)"]
+            db[("<b>db</b><br/>[Container: postgres:16-alpine]<br/>Port 5432")]
         end
         pgdata[("Volume: pgdata")]
         uploads[("Volume: uploads")]
@@ -64,7 +66,7 @@ flowchart TB
 | `db` | `postgres:16-alpine` | 5432, internal only | `pgdata` mounted at `/var/lib/postgresql/data` | Health check `pg_isready` |
 | `mailpit` | `axllent/mailpit` | 8025 (web inbox) on localhost only | None | Only in the `dev` Compose profile |
 
-Only the `web` service publishes ports. The database and the API are on the `internal` network, so they cannot be reached from outside the host (NFR-04, NFR-06).
+Only the `web` service publishes ports (`mailpit` publishes its inbox on localhost only, in the `dev` profile). The `internal` network has no route out of the host. `db` is only on this network, so it can neither be reached from outside nor reach the internet (NFR-04, NFR-06). `api` and `worker` also join `edge` because they call Google and GitHub to verify sign-in tokens, the video provider and the SMTP server; they publish no ports, so they still cannot be reached from outside.
 
 ## 3. Configuration
 
@@ -75,13 +77,16 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `DATABASE_URL` | api, worker | `postgresql://app:***@db:5432/tokens` | Database connection |
 | `JWT_SECRET` | api | (secret) | Signs the access tokens |
 | `JWT_TTL_MINUTES` | api | `60` | Lifetime of an access token |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID` | api | (from the provider) | OAuth sign-in |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID` | api | (from the provider) | OAuth sign-in; Google tokens issued to other applications are rejected. In production `GOOGLE_CLIENT_ID` is required for Google sign-in: without it Google sign-in is turned off (503) and GitHub sign-in still works |
+| `AUTH_PROVIDER_MODE` | api | `oauth` or `stub` | `oauth` checks sign-in tokens with Google and GitHub (always used in production); `stub` accepts any token except `invalid…`/`expired…` for local runs and tests (default outside production) |
 | `VIDEO_PROVIDER` | api | `stub`, `zoom` or `meet` | Chooses the meeting adapter |
 | `EMAIL_PROVIDER` | api, worker | `stub` or `smtp` | Chooses the email adapter |
 | `SMTP_URL` | api, worker | `smtp://mailpit:1025` | Email server |
 | `WELCOME_GRANT_TOKENS` | api | `10` | Welcome balance (FR-06) |
 | `DISPUTE_WINDOW_HOURS` | api, worker | `24` | Time after the lesson end until `disputeDeadline` (BR-08) |
-| `REPEAT_BOOKING_LIMIT` | api | `3` | Bookings with the same educator per 30 days (BR-12) |
+| `AUTO_COMPLETE_INTERVAL_SECONDS` | api | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `api` while bookings are kept in memory and moves to `worker` with the PostgreSQL store |
+| `REPEAT_LESSON_LIMIT` | api | `3` | Lessons a pupil can book with the same educator within the window (BR-12) |
+| `REPEAT_LESSON_WINDOW_DAYS` | api | `30` | Length of the repeat-lesson window in days (BR-12) |
 | `PUBLIC_BASE_URL` | api, worker | `https://localhost` | Links in emails |
 
 ## 4. Start-up

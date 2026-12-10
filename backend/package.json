@@ -43,6 +43,7 @@
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
+    "jest-junit": "^17.0.0",
     "prettier": "^3.4.2",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
@@ -85,7 +86,21 @@
         "functions": 50,
         "branches": 50
       }
-    }
+    },
+    "reporters": [
+      "default",
+      [
+        "jest-junit",
+        {
+          "outputDirectory": "reports",
+          "outputName": "junit.xml",
+          "suiteName": "API unit tests",
+          "classNameTemplate": "{classname}",
+          "titleTemplate": "{title}",
+          "addFileAttribute": "true"
+        }
+      ]
+    ]
   },
   "engines": {
     "node": ">=20"

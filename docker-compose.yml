@@ -39,7 +39,7 @@ services:
 
   api:
     build: ./backend
-    image: token-learning-api:local
+    image: ${API_IMAGE:-token-learning-api:local}
     restart: unless-stopped
     environment: *api-env
     volumes:
@@ -58,7 +58,7 @@ services:
 
   worker:
     build: ./backend
-    image: token-learning-api:local
+    image: ${API_IMAGE:-token-learning-api:local}
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
     environment: *api-env
@@ -69,7 +69,7 @@ services:
 
   web:
     build: ./web
-    image: token-learning-web:local
+    image: ${WEB_IMAGE:-token-learning-web:local}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"

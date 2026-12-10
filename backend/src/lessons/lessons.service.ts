@@ -42,6 +42,13 @@ export type LessonListing = Omit<LessonRecord, 'active'> & {
   priceIndicator: PriceIndicator;
 };
 
+export interface LessonSearchFilters {
+  subject?: string;
+  level?: LessonLevel;
+  maxPrice?: number;
+  minRating?: number;
+}
+
 /**
  * Modular lesson listing store exposing a clean service interface (ADR-01)
  * so BookingsModule can look up lesson metadata and server-side pricing.
@@ -89,6 +96,37 @@ export class LessonsService {
       );
     }
     const record = this.registerLesson({ ...input, educatorId });
+    return this.toListing(record, suggestedPrice);
+  }
+
+  /**
+   * US-08. Listings have no availability or rating data yet, so there is no
+   * time filter, and a minimum rating above 0 matches no listing.
+   */
+  searchListings(filters: LessonSearchFilters): LessonListing[] {
+    const subject = filters.subject?.toLowerCase();
+    return [...this.lessonsById.values()]
+      .filter(
+        (lesson) =>
+          lesson.active &&
+          (!subject || lesson.subject.trim().toLowerCase() === subject) &&
+          (!filters.level || lesson.level === filters.level) &&
+          (!filters.maxPrice || lesson.price <= filters.maxPrice) &&
+          !filters.minRating,
+      )
+      .map((lesson) => {
+        const { suggestedPrice } = this.getPriceSuggestion(
+          lesson.subject.trim(),
+          lesson.level,
+        );
+        return this.toListing(lesson, suggestedPrice);
+      });
+  }
+
+  private toListing(
+    record: LessonRecord,
+    suggestedPrice: number,
+  ): LessonListing {
     return {
       id: record.id,
       educatorId: record.educatorId,

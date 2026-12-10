@@ -251,3 +251,19 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - The ledger and bookings are kept in memory until the PostgreSQL schema and Prisma migrations (ADR-03) are in `develop`. Moving them to the database is needed before the separate worker (US-12, ADR-05) can release escrow.
 - `POST /api/auth/login` and the lesson store are temporary stubs so the wallet and booking flow can be tested end to end. They are to be replaced by US-01 [#110](https://github.com/Orkun174/token-learning-platform/issues/110) and US-07 [#114](https://github.com/Orkun174/token-learning-platform/issues/114).
 - The repeated-lesson limit (default 5 bookings with the same educator within 30 days, set by `REPEAT_LESSON_LIMIT` and `REPEAT_LESSON_WINDOW_DAYS`) is not fixed in the SRS and needs the Product Owner's confirmation.
+
+### Azat Onur Yücesoy (Sprint 3)
+
+- **Role:** Product Owner
+- **Stories owned:** US-06 [#113](https://github.com/Orkun174/token-learning-platform/issues/113), US-07 [#114](https://github.com/Orkun174/token-learning-platform/issues/114) and US-08 [#115](https://github.com/Orkun174/token-learning-platform/issues/115) (Must, 13 points).
+- **Commits:** [commits by ycesonur](https://github.com/Orkun174/token-learning-platform/commits/develop?author=ycesonur)
+
+**Completed work:**
+
+- Decided the default suggested price (10 tokens when there are no similar listings) and the ±10% rule of the price indicator.
+- US-06: added `GET /api/lessons/price-suggestion` with the suggested price and the ±50% range ([PR #188](https://github.com/Orkun174/token-learning-platform/pull/188)).
+- US-07: added `POST /api/lessons`, which rejects prices outside the range with 400 `PRICE_OUT_OF_RANGE` ([PR #190](https://github.com/Orkun174/token-learning-platform/pull/190)).
+- US-08: added `GET /api/lessons` with filters and the price indicator ([PR #194](https://github.com/Orkun174/token-learning-platform/pull/194)).
+- Wrote the Sprint 3 demo scenario ([PR #185](https://github.com/Orkun174/token-learning-platform/pull/185)).
+- Signed off the acceptance criteria of the nine Must stories and recorded the known limitations ([docs/acceptance-sign-off.md](docs/acceptance-sign-off.md)).
+- Reviewed and approved [PR #164](https://github.com/Orkun174/token-learning-platform/pull/164), [PR #177](https://github.com/Orkun174/token-learning-platform/pull/177), [PR #187](https://github.com/Orkun174/token-learning-platform/pull/187) and [PR #189](https://github.com/Orkun174/token-learning-platform/pull/189).

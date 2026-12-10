@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  # The test reports are published as check runs (#168).
+  checks: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -64,6 +66,23 @@ jobs:
           path: backend/coverage/
           if-no-files-found: ignore
 
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-api
+          path: backend/reports/
+          if-no-files-found: ignore
+
+      - name: Publish test report
+        if: always() && hashFiles('backend/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: API test report
+          path: backend/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
   web:
     name: Web – lint, build, unit tests
     runs-on: ubuntu-latest
@@ -104,6 +123,23 @@ jobs:
           name: coverage-web
           path: web/coverage/
           if-no-files-found: ignore
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-web
+          path: web/reports/
+          if-no-files-found: ignore
+
+      - name: Publish test report
+        if: always() && hashFiles('web/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: Web test report
+          path: web/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
 
   docker:
     name: Docker – compose build and smoke test

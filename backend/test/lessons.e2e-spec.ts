@@ -66,6 +66,37 @@ describe('Lessons API (e2e)', () => {
       .expect(400);
   });
 
+  const listing = {
+    subject: 'Python',
+    level: 'BEGINNER',
+    durationMinutes: 60,
+    price: 10,
+  };
+
+  it('returns 401 when publishing without an access token (US-07)', () => {
+    return request(app.getHttpServer())
+      .post('/api/lessons')
+      .send(listing)
+      .expect(401);
+  });
+
+  it('returns 201 for a new listing and finds it in the search (US-07, US-08)', async () => {
+    const token = await login();
+
+    await request(app.getHttpServer())
+      .post('/api/lessons')
+      .set('Authorization', `Bearer ${token}`)
+      .send(listing)
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .get('/api/lessons')
+      .query({ subject: 'Python', maxPrice: 15 })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => expect(res.body).toHaveLength(1));
+  });
+
   it('returns 400 PRICE_OUT_OF_RANGE for a too high price (US-07)', async () => {
     const token = await login();
 

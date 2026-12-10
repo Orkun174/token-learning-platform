@@ -1,6 +1,6 @@
 # Sprint 3 Retrospective
 
-- **Date:** December 12, 2026
+- **Date:** December 10, 2026
 - **Facilitator:** Yusuf Enes Perçi (`@YusufEnes25`)
 - **Attendees:** Yusuf Enes Perçi (`@YusufEnes25`), Orkun Aydın Alper (`@Orkun174`), Azat Onur Yücesoy (`@ycesonur`), Alperen Vural (`@alprnvral04`), Berat Nur Yücesoy (`@beratycsy`), Arda Eyce (`@exaltedo2`)
 
@@ -25,4 +25,4 @@
 | Verify all six team members have added their Sprint 3 entries to `CONTRIBUTIONS.md` before merging `develop` into `main` | Yusuf Enes Perçi (`@YusufEnes25`) | December 14, 2026 |
 | Enable `Item closed -> Done` workflow automation and team write access on the Sprint 4 GitHub Project board at sprint kickoff | Orkun Aydın Alper (`@Orkun174`) & Yusuf Enes Perçi (`@YusufEnes25`) | Sprint 4 Start |
 | Wire the double-entry ledger, bookings, and 24-hour completion worker (`US-12`) to PostgreSQL migrations (`ADR-03`) | Arda Eyce (`@exaltedo2`) & Alperen Vural (`@alprnvral04`) | Sprint 4 Week 1 |
-| Implement remaining Should/Could endpoints (`US-13` disputes, `US-14` ratings, booking list) and connect them to `web/` | Implementation & Frontend Owners | Sprint 4 |
+| Implement remaining Should/Could endpoints (`US-13`/`US-14` disputes, `US-17` ratings, booking list) and connect them to `web/` | Implementation & Frontend Owners | Sprint 4 |

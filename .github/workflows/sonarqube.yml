@@ -1,0 +1,148 @@
+name: SonarQube
+
+# Static-code analysis and technical-debt report (#172, final submission
+# deliverable 3). A throwaway SonarQube Community Build server runs inside the
+# job, so no external account or secret is needed. The report is in the job
+# summary and in the sonarqube-report artifact.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/sonarqube.yml
+      - .github/scripts/sonar-report.mjs
+      - sonar-project.properties
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  SONAR_HOST_URL: http://localhost:9000
+  PROJECT_KEY: token-learning-platform
+
+jobs:
+  analyze:
+    name: SonarQube analysis and technical-debt report
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Start SonarQube
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          docker run -d --name sonarqube -p 9000:9000 sonarqube:community
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            web/package-lock.json
+
+      - name: Unit tests with coverage
+        run: |
+          (cd backend && npm ci && npm run test:cov)
+          (cd web && npm ci && npm run test:cov)
+          # Make the LCOV paths relative to the repository root for SonarQube.
+          sed -i 's#^SF:#SF:backend/#' backend/coverage/lcov.info
+          sed -i 's#^SF:#SF:web/#' web/coverage/lcov.info
+
+      - name: Wait for SonarQube
+        run: |
+          for i in $(seq 1 60); do
+            status="$(curl -s "$SONAR_HOST_URL/api/system/status" | sed -n 's/.*"status":"\([A-Z_]*\)".*/\1/p')"
+            echo "SonarQube status: ${status:-starting}"
+            [ "$status" = "UP" ] && exit 0
+            sleep 5
+          done
+          docker logs sonarqube | tail -50
+          exit 1
+
+      - name: Create an analysis token
+        run: |
+          # The server only lives for this job; its default admin password is
+          # replaced by a random one before a token is created.
+          password="$(openssl rand -base64 24)Aa1!"
+          echo "::add-mask::$password"
+          curl -sf -u admin:admin -X POST "$SONAR_HOST_URL/api/users/change_password" \
+            --data-urlencode login=admin --data-urlencode previousPassword=admin \
+            --data-urlencode "password=$password"
+          token="$(curl -sf -u "admin:$password" -X POST "$SONAR_HOST_URL/api/user_tokens/generate" \
+            --data-urlencode name=ci --data-urlencode type=GLOBAL_ANALYSIS_TOKEN \
+            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+          [ -n "$token" ] || { echo "No token returned" >&2; exit 1; }
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+          # The analysis token cannot manage quality gates; the next step uses the admin login.
+          echo "SONAR_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Create the quality gate
+        run: |
+          # The built-in "Sonar way" gate only checks new code. Every job starts a
+          # fresh server, so each analysis is a first analysis with no new code
+          # and that gate would always pass with no conditions. This gate checks
+          # the overall code instead; coverage matches the 50% CI gate.
+          gate="Team 6 overall code"
+          sq() { curl -sSf -u "admin:$SONAR_ADMIN_PASSWORD" -X POST "$SONAR_HOST_URL/api/qualitygates/$1" "${@:2}" > /dev/null; }
+          sq create --data-urlencode "name=$gate"
+          cond() { sq create_condition --data-urlencode "gateName=$gate" -d "metric=$1" -d "op=$2" -d "error=$3"; }
+          cond coverage LT 50
+          cond duplicated_lines_density GT 3
+          cond reliability_rating GT 1
+          cond security_rating GT 1
+          cond sqale_rating GT 1
+          sq set_as_default --data-urlencode "name=$gate"
+
+      - name: Run the scanner
+        run: |
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME=/usr/src/.sonar \
+            -v "$PWD:/usr/src" -w /usr/src \
+            sonarsource/sonar-scanner-cli:12 \
+            -Dsonar.working.directory=/usr/src/.scannerwork
+
+      - name: Wait for the analysis to be processed
+        run: |
+          task_id="$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)"
+          for i in $(seq 1 60); do
+            status="$(curl -s -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/ce/task?id=$task_id" | sed -n 's/.*"status":"\([A-Z_]*\)".*/\1/p')"
+            echo "Analysis task: ${status:-unknown}"
+            case "$status" in
+              SUCCESS) exit 0 ;;
+              FAILED|CANCELED) exit 1 ;;
+            esac
+            sleep 5
+          done
+          exit 1
+
+      - name: Build the report
+        run: |
+          node .github/scripts/sonar-report.mjs "$PROJECT_KEY" sonarqube-report > /dev/null
+          cat sonarqube-report/sonar-report.md >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.qualityGate.status == "OK"' sonarqube-report/sonar-report.json > /dev/null \
+            || { echo "::error::The SonarQube quality gate failed. See the job summary."; exit 1; }
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonarqube-report
+          path: sonarqube-report/
+          if-no-files-found: ignore
+
+      - name: SonarQube logs on failure
+        if: failure()
+        run: docker logs sonarqube | tail -100

@@ -52,7 +52,7 @@
   - *Next:* Verify demo scenario acceptance criteria against the integrated stack and add Sprint 3 entry to `CONTRIBUTIONS.md`.
   - *Blockers:* None.
 - **Arda Eyce (`@exaltedo2`):**
-  - *Done:* Implemented and merged booking cancellation/refund (`US-11`) and the 24-hour auto-completion worker job (`US-12`) aligned with `data-model.md`.
+  - *Done:* Implemented and merged provider sign-in with Google/GitHub token verification (US-01, #183), booking cancellation/refund (US-11, #186) and the 24-hour auto-completion job (US-12, #184), and updated the deployment view after the Docker set-up (#189).
   - *Next:* Finalize architectural review checks on `develop` and add Sprint 3 entry to `CONTRIBUTIONS.md`.
   - *Blockers:* None.
 - **Berat Nur Yücesoy (`@beratycsy`):**

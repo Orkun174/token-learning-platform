@@ -181,6 +181,76 @@ export class BookingsService {
   }
 
   /**
+   * US-11 (T-21, T-22, FR-19): Cancel a booking as one of its participants.
+   * - `PENDING`: becomes `CANCELLED`; no tokens are held yet, so no ledger entry.
+   * - `CONFIRMED`: becomes `CANCELLED` and one ESCROW_REFUND returns the held
+   *   tokens to the pupil, as one unit. Only allowed before the lesson starts;
+   *   afterwards the pupil opens a dispute (US-13) instead, so a taken lesson
+   *   cannot be refunded by cancelling it.
+   * - Any other status (e.g. `COMPLETED`): 409 `INVALID_STATUS_TRANSITION`.
+   * Serialized per bookingId, like confirmation, so a cancel cannot race a
+   * confirmation or the US-12 completion job.
+   */
+  cancelBooking(
+    userId: string,
+    bookingId: string,
+    now: Date = new Date(),
+  ): Promise<Booking> {
+    return this.withBookingLock(bookingId, () => {
+      const booking = this.bookingsById.get(bookingId);
+      if (!booking) {
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          `Booking ${bookingId} was not found`,
+        );
+      }
+
+      if (booking.pupilId !== userId && booking.educatorId !== userId) {
+        throw new ProblemException(
+          HttpStatus.FORBIDDEN,
+          'Forbidden',
+          'FORBIDDEN',
+          'Only booking participants can cancel this booking',
+        );
+      }
+
+      if (booking.status === 'CONFIRMED') {
+        if (now.getTime() >= Date.parse(booking.startsAt)) {
+          throw new ProblemException(
+            HttpStatus.CONFLICT,
+            'Invalid status transition',
+            'INVALID_STATUS_TRANSITION',
+            'The lesson has already started; open a dispute instead of cancelling',
+          );
+        }
+        // Atomic unit: if the refund throws, the booking stays CONFIRMED.
+        this.walletService.refundEscrow(
+          booking.pupilId,
+          booking.id,
+          booking.tokenCost,
+        );
+      } else if (booking.status !== 'PENDING') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          `Cannot cancel booking in status ${booking.status}`,
+        );
+      }
+
+      const cancelled: Booking = {
+        ...booking,
+        status: 'CANCELLED',
+        meetingLink: null,
+      };
+      this.bookingsById.set(booking.id, cancelled);
+      return { ...cancelled };
+    });
+  }
+
+  /**
    * US-10 (T-17, T-18): Confirm a pending booking and write ESCROW_HOLD atomically.
    * Serialized per bookingId so concurrent confirmations cannot double-confirm.
    * With the in-memory store the body runs synchronously, so the lock only
@@ -237,6 +307,73 @@ export class BookingsService {
       this.bookingsById.set(booking.id, confirmed);
       return { ...confirmed };
     });
+  }
+
+  /**
+   * US-12 (T-19, T-20): Complete every CONFIRMED booking whose dispute window
+   * (`disputeDeadline` = endsAt + 24 h) has passed without a dispute, and pay
+   * the educator with one ESCROW_RELEASE. Disputed, cancelled and pending
+   * bookings are left alone.
+   *
+   * Safe to run repeatedly and in parallel: each booking is completed under
+   * its lock and the status is checked again inside it, and the ledger key
+   * `release:{bookingId}` stops a second payment. With PostgreSQL the
+   * selection becomes `SELECT ... FOR UPDATE SKIP LOCKED` (ADR-03).
+   *
+   * Returns the bookings completed by this run; a booking that fails is
+   * skipped and reported in `failed` so the others still complete.
+   */
+  async completeDueBookings(now: Date = new Date()): Promise<{
+    completed: Booking[];
+    failed: Array<{ bookingId: string; error: unknown }>;
+  }> {
+    const nowMs = now.getTime();
+    const dueIds = [...this.bookingsById.values()]
+      .filter((booking) => this.isDueForCompletion(booking, nowMs))
+      .map((booking) => booking.id);
+
+    const completed: Booking[] = [];
+    const failed: Array<{ bookingId: string; error: unknown }> = [];
+
+    for (const bookingId of dueIds) {
+      try {
+        const result = await this.withBookingLock(bookingId, () => {
+          const booking = this.bookingsById.get(bookingId);
+          // Re-check under the lock: a dispute or another run may have won.
+          if (!booking || !this.isDueForCompletion(booking, nowMs)) {
+            return null;
+          }
+
+          // Atomic unit: if the release throws, the booking stays CONFIRMED
+          // and the next run tries again.
+          this.walletService.releaseEscrow(
+            booking.pupilId,
+            booking.educatorId,
+            booking.id,
+            booking.tokenCost,
+          );
+
+          const done: Booking = { ...booking, status: 'COMPLETED' };
+          this.bookingsById.set(booking.id, done);
+          return { ...done };
+        });
+        if (result) {
+          completed.push(result);
+        }
+      } catch (error) {
+        failed.push({ bookingId, error });
+      }
+    }
+
+    return { completed, failed };
+  }
+
+  private isDueForCompletion(booking: Booking, nowMs: number): boolean {
+    return (
+      booking.status === 'CONFIRMED' &&
+      booking.disputeDeadline !== null &&
+      Date.parse(booking.disputeDeadline) <= nowMs
+    );
   }
 
   private hasReachedRepeatLimit(

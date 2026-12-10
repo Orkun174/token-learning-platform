@@ -39,7 +39,8 @@ scripts/restore.sh backups/<timestamp>  # replaces the current data with that ba
 ```
 
 - `backup.sh` runs while the system is up. It uses `pg_dump` in custom format and a `tar` of the `uploads` volume.
-- `restore.sh` restores the files first. It then stops `api` and `worker`, restores the database with `pg_restore --clean`, and starts both again once they are healthy.
+- `restore.sh` first stops `api` and `worker`, so no request sees half-restored data. It then restores the files and the database (`pg_restore --clean --single-transaction`), and starts both services again once they are healthy.
+- If the database restore fails, the transaction is rolled back and the database keeps its previous content. `api` and `worker` are started again in every case, so a failed restore never leaves the platform down.
 - `backups/` is not committed. Copy it off the host to keep a backup safe.
 
 ## 5. Recovery

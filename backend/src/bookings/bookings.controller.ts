@@ -43,4 +43,14 @@ export class BookingsController {
   ): Promise<Booking> {
     return this.bookingsService.confirmBooking(user.userId, bookingId);
   }
+
+  /** US-11: `POST /bookings/{bookingId}/cancel` (cancelBooking in openapi.yaml). */
+  @Post(':bookingId/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelBooking(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('bookingId') bookingId: string,
+  ): Promise<Booking> {
+    return this.bookingsService.cancelBooking(user.userId, bookingId);
+  }
 }

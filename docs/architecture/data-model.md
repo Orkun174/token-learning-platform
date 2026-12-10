@@ -393,7 +393,7 @@ stateDiagram-v2
 | – | `PENDING` | Pupil, `createBooking` | None; the balance is only checked |
 | `PENDING` | `CONFIRMED` | Educator, `confirmBooking` | `ESCROW_HOLD`; `disputeDeadline` = `endsAt` + 24 hours |
 | `PENDING` | `CANCELLED` | Either participant, `cancelBooking` | None |
-| `CONFIRMED` | `CANCELLED` | Either participant, `cancelBooking` | `ESCROW_REFUND` |
+| `CONFIRMED` | `CANCELLED` | Either participant, `cancelBooking`, before `startsAt`; afterwards only a dispute is possible | `ESCROW_REFUND` |
 | `CONFIRMED` | `DISPUTED` | Pupil, `openDispute` | None; tokens stay held |
 | `CONFIRMED` | `COMPLETED` | Scheduler, after `disputeDeadline` | `ESCROW_RELEASE` |
 | `DISPUTED` | `COMPLETED` | Administrator, `RESOLVED_RELEASE` | `ESCROW_RELEASE` |

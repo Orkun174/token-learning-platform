@@ -21,3 +21,6 @@ certs/
 
 # Test reports (JUnit)
 reports/
+
+# Local backups made by scripts/backup.sh
+backups/

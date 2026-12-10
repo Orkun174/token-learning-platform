@@ -37,7 +37,7 @@
 - **Format:** Asynchronous written status check via team channel
 - **Participants:** `@YusufEnes25`, `@Orkun174`, `@alprnvral04`, `@ycesonur`, `@exaltedo2`, `@beratycsy`
 
-### Member Updates
+### Stand-up 2 Member Updates
 
 - **Orkun Aydın Alper (`@Orkun174`):**
   - *Done:* Merged Docker Compose (`#165`), JUnit test reports/CD/Dependabot (`#173`), backup/restore/recovery (`#174`), and SonarQube analysis (`#175`) workflows to `develop`.

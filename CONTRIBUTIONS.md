@@ -291,3 +291,34 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - Facilitated Sprint 3 planning, recorded twice-weekly stand-ups, and maintained the Sprint 3 GitHub project board across `Todo`, `In Progress`, `In Review`, and `Done` columns ([docs/meetings/sprint-3-planning.md](docs/meetings/sprint-3-planning.md), [docs/meetings/sprint-3-standups.md](docs/meetings/sprint-3-standups.md), [PR #180](https://github.com/Orkun174/token-learning-platform/pull/180)).
 - Implemented the React + Vite + TypeScript Web MVP UI (`web/`) aligned with `openapi.yaml` and ADR-08, covering Google/GitHub OAuth sign-in (`01-sign-in`), wallet balance and ledger history (`03-wallet`), lesson search with filters and price indicators (`04-lesson-search`), lesson detail and booking requests (`05-lesson-detail`), educator listing creation with ±50% price guidance (`06-create-lesson`), and booking lifecycle management including confirmation, cancellation, disputes, and participant ratings (`07-my-bookings`) with Vitest integration tests ([PR #179](https://github.com/Orkun174/token-learning-platform/pull/179)).
 - Reviewed teammate pull requests on `develop` and tracked Sprint 3 deliverables and `CONTRIBUTIONS.md` completion across the team.
+
+### Berat Nur Yücesoy (Sprint 3)
+
+- **Role:** QA Engineer
+- **Deliverable owned:** Automated unit tests with at least 50% coverage ([#155](https://github.com/Orkun174/token-learning-platform/issues/155))
+- **Sub-issues:** [#176](https://github.com/Orkun174/token-learning-platform/issues/176), [#181](https://github.com/Orkun174/token-learning-platform/issues/181)
+- **Pull requests:** [#177](https://github.com/Orkun174/token-learning-platform/pull/177), [#182](https://github.com/Orkun174/token-learning-platform/pull/182)
+- **Commits:** [commits by beratycsy](https://github.com/Orkun174/token-learning-platform/commits/develop?author=beratycsy)
+
+**Completed work:**
+
+- Created and updated the Sprint 3 test strategy covering 41 acceptance test scenarios for the nine Must user stories.
+- Added 52 automated frontend tests covering booking API operations, lesson creation, lesson search and booking management.
+- Increased frontend line coverage from 70.28% to 92.39%.
+- Reviewed backend unit and API E2E tests against the MVP acceptance criteria.
+- Verified HTTP 401, 403, 409 and `PRICE_OUT_OF_RANGE` error cases.
+- Identified a Google client ID validation issue in PR #183, which was corrected before approval.
+- Reviewed booking, automatic lesson completion and cancellation implementations in PRs #178, #184 and #186.
+- Identified missing pricing test scenarios in PR #188, which were addressed in PR #190.
+- Reviewed CI test report artifacts and Docker smoke test results in PR #173.
+- Identified potential backup and restoration risks in PR #174 and missing Quality Gate conditions in PR #175. The DevOps engineer reported that both findings were addressed.
+- Reported the failed Docker smoke test on develop and reviewed the correction in PR #193.
+- Reported missing date-range filtering in PR #194.
+- Verified CI run #85: 246 automated tests passed, with 97.56% API and 92.39% Web line coverage.
+- Prepared the [Sprint 3 test report](docs/test-report.md) and updated the [deliverables index](docs/README.md).
+
+**Known limitations and follow-ups:**
+
+- Date-range filtering requires correction and final verification (TC-18).
+- Database transaction rollback requires PostgreSQL persistence (TC-31).
+- Final acceptance verification remains pending.

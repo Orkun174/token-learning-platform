@@ -52,6 +52,39 @@ export class WalletService {
   }
 
   /**
+   * US-11 (T-21): Return the held tokens of a cancelled booking to the pupil
+   * by moving them from HELD back to AVAILABLE in one balanced transaction.
+   * Idempotent via uniqueKey `refund:{bookingId}`: a repeated call records
+   * nothing and returns `refunded: false`.
+   */
+  refundEscrow(
+    pupilId: string,
+    bookingId: string,
+    tokenCost: number,
+  ): { refunded: boolean; transaction: LedgerTransactionRecord } {
+    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
+    const result = this.ledgerStore.recordTransaction({
+      type: 'ESCROW_REFUND',
+      uniqueKey: `refund:${bookingId}`,
+      bookingId,
+      createdBy: 'USER',
+      entries: [
+        {
+          walletId: pupilWallet.id,
+          account: 'HELD',
+          amount: -tokenCost,
+        },
+        {
+          walletId: pupilWallet.id,
+          account: 'AVAILABLE',
+          amount: tokenCost,
+        },
+      ],
+    });
+    return { refunded: result.applied, transaction: result.transaction };
+  }
+
+  /**
    * US-10 (T-17): Move pupil tokens from AVAILABLE to HELD in a single balanced transaction.
    * Idempotent via uniqueKey `hold:{bookingId}`.
    */
@@ -80,6 +113,41 @@ export class WalletService {
       ],
     });
     return result.transaction;
+  }
+
+  /**
+   * US-12 (T-20): Pay the educator for a completed lesson by moving the held
+   * tokens from the pupil's HELD account to the educator's AVAILABLE account.
+   * Idempotent via uniqueKey `release:{bookingId}`: a repeated call records
+   * nothing and returns `released: false`.
+   */
+  releaseEscrow(
+    pupilId: string,
+    educatorId: string,
+    bookingId: string,
+    tokenCost: number,
+  ): { released: boolean; transaction: LedgerTransactionRecord } {
+    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
+    const educatorWallet = this.ledgerStore.ensureUserWallet(educatorId);
+    const result = this.ledgerStore.recordTransaction({
+      type: 'ESCROW_RELEASE',
+      uniqueKey: `release:${bookingId}`,
+      bookingId,
+      createdBy: 'SYSTEM',
+      entries: [
+        {
+          walletId: pupilWallet.id,
+          account: 'HELD',
+          amount: -tokenCost,
+        },
+        {
+          walletId: educatorWallet.id,
+          account: 'AVAILABLE',
+          amount: tokenCost,
+        },
+      ],
+    });
+    return { released: result.applied, transaction: result.transaction };
   }
 
   /**

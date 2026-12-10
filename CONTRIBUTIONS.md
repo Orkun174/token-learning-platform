@@ -1,6 +1,6 @@
 # Individual Contributions
 
-Team 6 – Token-Based Peer-to-Peer Learning Platform (SENG 321, Sprint 1 and Sprint 2)
+Team 6 – Token-Based Peer-to-Peer Learning Platform (SENG 321, Sprint 1, Sprint 2 and Sprint 3)
 
 Each member records their own completed work below, with links to the related GitHub records. Every member works under an individual GitHub account, so each entry can be checked against the repository history.
 
@@ -210,6 +210,25 @@ Each member adds their own Sprint 2 entry below through their own pull request, 
 ## Sprint 3 Contributions
 
 Each member adds their own Sprint 3 entry below through their own pull request, with links to the issues and pull requests of their stories.
+
+### Orkun Aydın Alper (Sprint 3)
+
+- **Role:** DevOps Engineer
+- **Deliverable owned:** GitHub Actions CI pipeline, Docker and Sprint 3 release ([#154](https://github.com/Orkun174/token-learning-platform/issues/154))
+- **Commits:** [commits by Orkun174](https://github.com/Orkun174/token-learning-platform/commits/develop?author=Orkun174)
+
+**Completed work:**
+
+- Created the Sprint 3 milestone, labels and project board ([#156](https://github.com/Orkun174/token-learning-platform/issues/156)): https://github.com/users/Orkun174/projects/3
+- Scaffolded the API and web applications and added the CI workflow for lint, build and unit tests with a 50% coverage gate ([#158](https://github.com/Orkun174/token-learning-platform/issues/158), [#159](https://github.com/Orkun174/token-learning-platform/issues/159)): https://github.com/Orkun174/token-learning-platform/pull/164
+- Added the Dockerfiles and `docker-compose.yml` for the `api`, `worker`, `web` and `db` services, with a Compose build and smoke test in CI ([#157](https://github.com/Orkun174/token-learning-platform/issues/157)): https://github.com/Orkun174/token-learning-platform/pull/165
+- Added the workflow that closes the linked issues when a pull request is merged into `develop` ([#161](https://github.com/Orkun174/token-learning-platform/issues/161)): https://github.com/Orkun174/token-learning-platform/pull/166
+- Made the five CI checks required in the **Protect Main and Develop** ruleset ([#160](https://github.com/Orkun174/token-learning-platform/issues/160)).
+- Published the JUnit test reports from CI, added the continuous delivery workflow that pushes the `api` and `web` images to GitHub Container Registry, and set up Dependabot ([#168](https://github.com/Orkun174/token-learning-platform/issues/168), [#169](https://github.com/Orkun174/token-learning-platform/issues/169), [#170](https://github.com/Orkun174/token-learning-platform/issues/170)): https://github.com/Orkun174/token-learning-platform/pull/173
+- Added the backup, restore and recovery procedures with a recovery check in CI ([#171](https://github.com/Orkun174/token-learning-platform/issues/171)): https://github.com/Orkun174/token-learning-platform/pull/174
+- Added the SonarQube static-code analysis and technical-debt report with an overall-code quality gate ([#172](https://github.com/Orkun174/token-learning-platform/issues/172)): https://github.com/Orkun174/token-learning-platform/pull/175
+- Added the Sprint 3 deliverables index and the run instructions in the README ([#162](https://github.com/Orkun174/token-learning-platform/issues/162)): https://github.com/Orkun174/token-learning-platform/pull/167
+- Reviewed and merged the Sprint 3 pull requests into `develop` after CI passed.
 
 ### Alperen Vural (Sprint 3)
 

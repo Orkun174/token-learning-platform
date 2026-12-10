@@ -230,6 +230,28 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - Added the Sprint 3 deliverables index and the run instructions in the README ([#162](https://github.com/Orkun174/token-learning-platform/issues/162)): https://github.com/Orkun174/token-learning-platform/pull/167
 - Reviewed and merged the Sprint 3 pull requests into `develop` after CI passed.
 
+### Arda Eyce (Sprint 3)
+
+- **Role:** Architect
+- **Stories owned:** US-01 [#110](https://github.com/Orkun174/token-learning-platform/issues/110) (Must, 5 points), US-12 [#118](https://github.com/Orkun174/token-learning-platform/issues/118) (Must, 5 points) and US-11 [#119](https://github.com/Orkun174/token-learning-platform/issues/119) (Should, 5 points).
+- **Pull requests:** [#183](https://github.com/Orkun174/token-learning-platform/pull/183), [#184](https://github.com/Orkun174/token-learning-platform/pull/184), [#186](https://github.com/Orkun174/token-learning-platform/pull/186), [#189](https://github.com/Orkun174/token-learning-platform/pull/189)
+- **Commits:** [commits by exaltedo2](https://github.com/Orkun174/token-learning-platform/commits/develop?author=exaltedo2)
+
+**Completed work:**
+
+- US-01: `POST /api/auth/login` verifies the Google or GitHub token with the provider (Google tokeninfo, GitHub `/user`) and identifies the user by the provider account ID, so the same account always signs in as the same user (ADR-06). Invalid or expired tokens return 401 `INVALID_PROVIDER_TOKEN`, an unreachable provider returns 503 `PROVIDER_UNAVAILABLE`, and the welcome grant is recorded only on the first sign-in. In production Google tokens must be issued to our `GOOGLE_CLIENT_ID`, and the development stub is refused ([PR #183](https://github.com/Orkun174/token-learning-platform/pull/183)).
+- US-12: a scheduled job completes `CONFIRMED` bookings whose `disputeDeadline` (lesson end + 24 hours, BR-08) has passed and records one `ESCROW_RELEASE` that pays the educator. The ledger key `release:{bookingId}` and a per-booking lock make sure the educator is paid only once, even if the job runs again ([PR #184](https://github.com/Orkun174/token-learning-platform/pull/184)).
+- US-11: `POST /api/bookings/{bookingId}/cancel` lets either participant cancel. A `PENDING` booking is cancelled without ledger entries; a `CONFIRMED` booking can be cancelled only before `startsAt` and its held tokens return to the pupil with one `ESCROW_REFUND`. Later cancellations return 409 `INVALID_STATUS_TRANSITION`, so a pupil cannot take a lesson and then get the tokens back ([PR #186](https://github.com/Orkun174/token-learning-platform/pull/186)).
+- Added unit and end-to-end tests for all three stories, including repeated and concurrent calls. The API now has 158 unit and 13 end-to-end tests with 97% statement coverage, above the 50% CI gate ([#155](https://github.com/Orkun174/token-learning-platform/issues/155)).
+- Kept the architecture documents in line with the code: `openapi.yaml` (503 on sign-in, cancel rules), `data-model.md` and `deployment.md` (`AUTH_PROVIDER_MODE`, `AUTO_COMPLETE_INTERVAL_SECONDS`, `GOOGLE_CLIENT_ID` rule).
+- Updated the deployment view after the Docker set-up: `api` and `worker` on both networks, `db` on the internal network only, the repeat-lesson variable names, and a re-exported deployment PNG ([PR #189](https://github.com/Orkun174/token-learning-platform/pull/189), follow-up to [#157](https://github.com/Orkun174/token-learning-platform/issues/157)).
+- Architecture reviews: found that the `api` container in the Docker set-up had no outbound network access, so no one could sign in ([PR #165](https://github.com/Orkun174/token-learning-platform/pull/165)); found that the issue auto-close workflow would close #157 early ([PR #166](https://github.com/Orkun174/token-learning-platform/pull/166)); reviewed the price suggestion endpoint against the contract ([PR #188](https://github.com/Orkun174/token-learning-platform/pull/188)).
+
+**Known limitations and follow-ups:**
+
+- Users, bookings and the ledger are still kept in memory. The US-12 job therefore runs inside `api` and moves to `worker` (ADR-05) when the PostgreSQL store is added.
+- Real Google and GitHub sign-in is to be checked in the demo environment with real tokens.
+
 ### Alperen Vural (Sprint 3)
 
 - **Role:** Implementation Engineer
@@ -267,3 +289,16 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - Wrote the Sprint 3 demo scenario ([PR #185](https://github.com/Orkun174/token-learning-platform/pull/185)).
 - Signed off the acceptance criteria of the nine Must stories and recorded the known limitations ([docs/acceptance-sign-off.md](docs/acceptance-sign-off.md)).
 - Reviewed and approved [PR #164](https://github.com/Orkun174/token-learning-platform/pull/164), [PR #177](https://github.com/Orkun174/token-learning-platform/pull/177), [PR #187](https://github.com/Orkun174/token-learning-platform/pull/187) and [PR #189](https://github.com/Orkun174/token-learning-platform/pull/189).
+
+### Yusuf Enes Perçi (Sprint 3)
+
+- **Role:** Scrum Master
+- **Deliverable owned:** Sprint 3 process: planning, stand-ups, project board tracking, retrospective, and Web MVP UI ([#153](https://github.com/Orkun174/token-learning-platform/issues/153))
+- **Pull requests:** [PR #179](https://github.com/Orkun174/token-learning-platform/pull/179), [PR #180](https://github.com/Orkun174/token-learning-platform/pull/180)
+- **Commits:** [commits by YusufEnes25](https://github.com/Orkun174/token-learning-platform/commits/develop?author=YusufEnes25)
+
+**Completed work:**
+
+- Facilitated Sprint 3 planning, recorded twice-weekly stand-ups, and maintained the Sprint 3 GitHub project board across `Todo`, `In Progress`, `In Review`, and `Done` columns ([docs/meetings/sprint-3-planning.md](docs/meetings/sprint-3-planning.md), [docs/meetings/sprint-3-standups.md](docs/meetings/sprint-3-standups.md), [PR #180](https://github.com/Orkun174/token-learning-platform/pull/180)).
+- Implemented the React + Vite + TypeScript Web MVP UI (`web/`) aligned with `openapi.yaml` and ADR-08, covering Google/GitHub OAuth sign-in (`01-sign-in`), wallet balance and ledger history (`03-wallet`), lesson search with filters and price indicators (`04-lesson-search`), lesson detail and booking requests (`05-lesson-detail`), educator listing creation with ±50% price guidance (`06-create-lesson`), and booking lifecycle management including confirmation, cancellation, disputes, and participant ratings (`07-my-bookings`) with Vitest integration tests ([PR #179](https://github.com/Orkun174/token-learning-platform/pull/179)).
+- Reviewed teammate pull requests on `develop` and tracked Sprint 3 deliverables and `CONTRIBUTIONS.md` completion across the team.

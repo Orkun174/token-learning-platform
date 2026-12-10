@@ -172,7 +172,9 @@ jobs:
           # The worker is running.
           test "$(docker compose ps worker --format '{{.State}}')" = "running"
           # The API can call out, as sign-in checks tokens with Google and GitHub.
-          docker compose exec -T api node -e "fetch('https://api.github.com').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+          # Any HTTP answer proves the route out; the status is not checked, as
+          # GitHub rate-limits unauthenticated calls from shared runner IPs (403).
+          docker compose exec -T api node -e "fetch('https://api.github.com').then(() => process.exit(0), () => process.exit(1))"
           # The database has no route out of the internal network.
           if docker compose exec -T db wget -q -T 5 --spider http://1.1.1.1; then
             echo "db can reach the internet" >&2; exit 1

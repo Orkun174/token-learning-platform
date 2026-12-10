@@ -31,3 +31,35 @@
   - *Done:* Published Sprint 3 planning and mid-sprint stand-up records (`docs/meetings/`); confirmed role-based task assignments with the team.
   - *Next:* Implement React + Vite routing and `01-sign-in` screen in `web/`, followed by `03-wallet` through `07-my-bookings`.
   - *Blockers:* None.
+
+## Stand-up 2 — December 10, 2026
+
+- **Format:** Asynchronous written status check via team channel
+- **Participants:** `@YusufEnes25`, `@Orkun174`, `@alprnvral04`, `@ycesonur`, `@exaltedo2`, `@beratycsy`
+
+### Stand-up 2 Member Updates
+
+- **Orkun Aydın Alper (`@Orkun174`):**
+  - *Done:* Merged Docker Compose (`#165`), JUnit test reports/CD/Dependabot (`#173`), backup/restore/recovery (`#174`), and SonarQube analysis (`#175`) workflows to `develop`.
+  - *Next:* Finalize deployment documentation, verify end-to-end integration on `develop`, and prepare the `develop` to `main` Sprint 3 release.
+  - *Blockers:* None.
+- **Alperen Vural (`@alprnvral04`):**
+  - *Done:* Merged double-entry ledger, wallet balance (`US-04`), welcome grant (`US-03`), transaction history (`US-05`), booking request (`US-09`), and escrow hold (`US-10`) in PR `#178` with 72 unit tests and 7 E2E tests.
+  - *Next:* Verify end-to-end integration with real OAuth (`US-01`) and lesson modules on `develop`, and add Sprint 3 entry to `CONTRIBUTIONS.md`.
+  - *Blockers:* None.
+- **Azat Onur Yücesoy (`@ycesonur`):**
+  - *Done:* Implemented and merged price suggestion (`US-06`), lesson creation (`US-07`), lesson search (`US-08`), and the Sprint 3 demo scenario (`docs/demo-scenario.md`).
+  - *Next:* Verify demo scenario acceptance criteria against the integrated stack and add Sprint 3 entry to `CONTRIBUTIONS.md`.
+  - *Blockers:* None.
+- **Arda Eyce (`@exaltedo2`):**
+  - *Done:* Implemented and merged provider sign-in with Google/GitHub token verification (US-01, #183), booking cancellation/refund (US-11, #186) and the 24-hour auto-completion job (US-12, #184), and updated the deployment view after the Docker set-up (#189).
+  - *Next:* Finalize architectural review checks on `develop` and add Sprint 3 entry to `CONTRIBUTIONS.md`.
+  - *Blockers:* None.
+- **Berat Nur Yücesoy (`@beratycsy`):**
+  - *Done:* Merged Sprint 3 test strategy (`docs/test-strategy.md`, PR `#177`) and added API and frontend acceptance/component tests on `develop`.
+  - *Next:* Complete the Sprint 3 test report with coverage results and add Sprint 3 entry to `CONTRIBUTIONS.md`.
+  - *Blockers:* None.
+- **Yusuf Enes Perçi (`@YusufEnes25`):**
+  - *Done:* Merged Web MVP UI screens (`01-sign-in`, `03-wallet`, `04-lesson-search`, `05-lesson-detail`, `06-create-lesson`, `07-my-bookings`) in PR `#179` and Sprint 3 planning/stand-up records in PR `#180`; updated the project board.
+  - *Next:* Add Sprint 3 entry to `CONTRIBUTIONS.md`, verify frontend-to-backend integration on `develop`, and prepare the Sprint 3 retrospective (`docs/meetings/sprint-3-retrospective.md`).
+  - *Blockers:* None.

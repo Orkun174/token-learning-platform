@@ -87,6 +87,23 @@ jobs:
           echo "::add-mask::$token"
           echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
 
+      - name: Create the quality gate
+        run: |
+          # The built-in "Sonar way" gate only checks new code. Every job starts a
+          # fresh server, so each analysis is a first analysis with no new code
+          # and that gate would always pass with no conditions. This gate checks
+          # the overall code instead; coverage matches the 50% CI gate.
+          gate="Team 6 overall code"
+          sq() { curl -sf -u "$SONAR_TOKEN:" -X POST "$SONAR_HOST_URL/api/qualitygates/$1" "${@:2}" > /dev/null; }
+          sq create --data-urlencode "name=$gate"
+          cond() { sq create_condition --data-urlencode "gateName=$gate" -d "metric=$1" -d "op=$2" -d "error=$3"; }
+          cond coverage LT 50
+          cond duplicated_lines_density GT 3
+          cond reliability_rating GT 1
+          cond security_rating GT 1
+          cond sqale_rating GT 1
+          sq set_as_default --data-urlencode "name=$gate"
+
       - name: Run the scanner
         run: |
           docker run --rm --network host --user "$(id -u):$(id -g)" \
@@ -113,6 +130,8 @@ jobs:
         run: |
           node .github/scripts/sonar-report.mjs "$PROJECT_KEY" sonarqube-report > /dev/null
           cat sonarqube-report/sonar-report.md >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.qualityGate.status == "OK"' sonarqube-report/sonar-report.json > /dev/null \
+            || { echo "::error::The SonarQube quality gate failed. See the job summary."; exit 1; }
 
       - name: Upload the report
         if: always()

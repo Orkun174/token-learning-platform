@@ -147,6 +147,8 @@ describe('BookingsService (US-09 & US-10)', () => {
     );
     expect(confirmed.status).toBe('CONFIRMED');
     expect(confirmed.meetingLink).toBeTruthy();
+    // US-15: the room name must not be guessable from the booking ID.
+    expect(confirmed.meetingLink).not.toContain(booking.id);
     expect(confirmed.disputeDeadline).toBe('2099-12-21T11:00:00.000Z');
 
     expect(walletService.getBalance(pupilId)).toEqual({
@@ -231,10 +233,10 @@ describe('BookingsService (US-09 & US-10)', () => {
       ['a blank lessonId', { lessonId: '  ', startsAt: slotStart }],
       ['a non-string startsAt', { lessonId: 'lsn-1', startsAt: 123 }],
     ])('rejects %s with 400 VALIDATION_ERROR', (_label, body) => {
-      expectProblem(
-        () => bookingsService.createBooking(pupilId, body as never),
-        { status: HttpStatus.BAD_REQUEST, code: 'VALIDATION_ERROR' },
-      );
+      expectProblem(() => bookingsService.createBooking(pupilId, body), {
+        status: HttpStatus.BAD_REQUEST,
+        code: 'VALIDATION_ERROR',
+      });
     });
 
     it('rejects an unparseable startsAt with 400 VALIDATION_ERROR', () => {
@@ -453,6 +455,90 @@ describe('BookingsService (US-09 & US-10)', () => {
       userId: pupilId,
       tokenBalance: 2,
       heldTokens: 8,
+    });
+  });
+
+  describe('listBookings (#216)', () => {
+    it('returns an empty list for a user with no bookings', () => {
+      expect(bookingsService.listBookings('usr-none')).toEqual([]);
+    });
+
+    it('returns only bookings where the user is pupil or educator, ordered by startsAt descending', () => {
+      lessonsService.registerLesson({
+        id: 'lsn-by-pupil',
+        educatorId: pupilId,
+        subject: 'Calculus',
+        level: 'BEGINNER',
+        durationMinutes: 60,
+        price: 5,
+      });
+      lessonsService.registerLesson({
+        id: 'lsn-outsider',
+        educatorId: 'edu-outsider',
+        subject: 'History',
+        level: 'BEGINNER',
+        durationMinutes: 60,
+        price: 5,
+      });
+      walletService.grantWelcomeBalance('pupil-outsider', 10);
+
+      const asPupilEarlier = bookingsService.createBooking(pupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-20T10:00:00.000Z',
+      });
+      const asEducatorLater = bookingsService.createBooking(otherPupilId, {
+        lessonId: 'lsn-by-pupil',
+        startsAt: '2099-12-21T10:00:00.000Z',
+      });
+      // Unrelated booking that must never be returned for pupilId or educatorId
+      bookingsService.createBooking('pupil-outsider', {
+        lessonId: 'lsn-outsider',
+        startsAt: '2099-12-22T10:00:00.000Z',
+      });
+
+      const pupilList = bookingsService.listBookings(pupilId);
+      expect(pupilList.map((b) => b.id)).toEqual([
+        asEducatorLater.id,
+        asPupilEarlier.id,
+      ]);
+
+      const educatorList = bookingsService.listBookings(educatorId);
+      expect(educatorList.map((b) => b.id)).toEqual([asPupilEarlier.id]);
+
+      // Returned objects are defensive copies
+      pupilList[0].status = 'COMPLETED';
+      expect(
+        bookingsService.getBooking(pupilId, asEducatorLater.id).status,
+      ).toBe('PENDING');
+    });
+
+    it('filters bookings by status', async () => {
+      const pending = bookingsService.createBooking(pupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-20T10:00:00.000Z',
+      });
+      const toConfirm = bookingsService.createBooking(otherPupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-21T10:00:00.000Z',
+      });
+      const toCancel = bookingsService.createBooking(otherPupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-22T10:00:00.000Z',
+      });
+
+      await bookingsService.confirmBooking(educatorId, toConfirm.id);
+      await bookingsService.cancelBooking(otherPupilId, toCancel.id);
+
+      expect(
+        bookingsService.listBookings(educatorId, 'PENDING').map((b) => b.id),
+      ).toEqual([pending.id]);
+      expect(
+        bookingsService.listBookings(educatorId, 'CONFIRMED').map((b) => b.id),
+      ).toEqual([toConfirm.id]);
+      expect(
+        bookingsService.listBookings(educatorId, 'CANCELLED').map((b) => b.id),
+      ).toEqual([toCancel.id]);
+      expect(bookingsService.listBookings(educatorId, 'COMPLETED')).toEqual([]);
     });
   });
 });

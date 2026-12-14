@@ -102,7 +102,7 @@ Each decision records the context, the options that were considered, the choice,
 
 **Options:** (a) call the services directly from the business code; (b) put each service behind an interface with a real adapter and a stub.
 
-**Decision:** (b). `VIDEO_PROVIDER` and `EMAIL_PROVIDER` choose the adapter. The video stub returns a generated meeting link, the email stub is Mailpit in development, and tests replace the OAuth verifier with a fake.
+**Decision:** (b). `VIDEO_PROVIDER` and `EMAIL_PROVIDER` choose the adapter. The video adapter is Jitsi Meet, which needs no account or key on our side; its stub returns a generated meeting link that does not open, the email stub is Mailpit in development, and tests replace the OAuth verifier with a fake.
 
 **Trade-offs:**
 

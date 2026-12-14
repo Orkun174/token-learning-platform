@@ -61,13 +61,13 @@ Stories are ordered by priority and estimated on the Fibonacci scale. Owners are
 | 8 | US-10 | [#117](https://github.com/Orkun174/token-learning-platform/issues/117) | As an educator, I can confirm a booking so the pupil's tokens are held in escrow. | Confirmation sets `CONFIRMED` and records the pupil’s `ESCROW_HOLD` in one transaction. A booking outside `PENDING` returns 409 `INVALID_STATUS_TRANSITION`. | `POST /bookings/{bookingId}/confirm` | 8 | US-09 | Alperen | FR-17 | Must | Yes |
 | 9 | US-12 | [#118](https://github.com/Orkun174/token-learning-platform/issues/118) | As the system, I complete a lesson 24 hours after its end time and pay the educator. | Once the 24-hour dispute deadline has passed, the scheduler sets an undisputed `CONFIRMED` booking to `COMPLETED` and credits the educator through one `ESCROW_RELEASE`. Running the job again creates no further payment (BR-07, BR-13). | Scheduled completion job. Read the result with `GET /bookings/{bookingId}`. | 5 | US-10 | Arda | FR-18 | Must | Yes |
 | 10 | US-11 | [#119](https://github.com/Orkun174/token-learning-platform/issues/119) | As a participant, I can cancel a booking and held tokens are refunded. | Cancelling a `PENDING` booking sets `CANCELLED` without a ledger entry. Cancelling a `CONFIRMED` booking sets `CANCELLED` and refunds the held tokens to the pupil through `ESCROW_REFUND`. Any other status returns 409 `INVALID_STATUS_TRANSITION`. | `POST /bookings/{bookingId}/cancel` | 5 | US-10 | Arda | FR-19 | Should | No |
-| 11 | US-13 | [#120](https://github.com/Orkun174/token-learning-platform/issues/120) | As a pupil, I can open a dispute if a lesson did not take place. | A dispute submitted up to and including the deadline sets the booking to `DISPUTED` and keeps tokens held. A later request returns 409 `DISPUTE_WINDOW_CLOSED`. Concurrent dispute and completion attempts are serialized. The first saved change wins (BR-13). | `POST /bookings/{bookingId}/disputes` | 5 | US-12 | Yusuf | FR-20 | Should | No |
+| 11 | US-13 | [#120](https://github.com/Orkun174/token-learning-platform/issues/120) | As a pupil, I can open a dispute if a lesson did not take place. | A dispute submitted up to and including the deadline sets the booking to `DISPUTED` and keeps tokens held. A later request returns 409 `DISPUTE_WINDOW_CLOSED`. Concurrent dispute and completion attempts are serialized. The first saved change wins (BR-13). | `POST /bookings/{bookingId}/disputes` | 5 | US-12 | Alperen | FR-20 | Should | No |
 | 12 | US-15 | [#121](https://github.com/Orkun174/token-learning-platform/issues/121) | As a participant, I receive a meeting link after the booking is confirmed. | The link is created through the video API (or the documented stub) and is visible only to the two participants. | `GET /bookings/{bookingId}` | 5 | US-10 | Orkun | FR-22 | Should | No |
-| 13 | US-17 | [#122](https://github.com/Orkun174/token-learning-platform/issues/122) | As a participant, I can rate the other side of a completed lesson. | Each participant may rate the other once per completed lesson, with a score of 1–5. The rating updates the recipient’s score. An incomplete lesson returns 409 `INVALID_STATUS_TRANSITION`. A duplicate rating returns 409 `ALREADY_RATED`. | `POST /bookings/{bookingId}/ratings` | 3 | US-12 | Berat | FR-24, FR-25 | Should | No |
+| 13 | US-17 | [#122](https://github.com/Orkun174/token-learning-platform/issues/122) | As a participant, I can rate the other side of a completed lesson. | Each participant may rate the other once per completed lesson, with a score of 1–5. The rating updates the recipient’s score. An incomplete lesson returns 409 `INVALID_STATUS_TRANSITION`. A duplicate rating returns 409 `ALREADY_RATED`. | `POST /bookings/{bookingId}/ratings` | 3 | US-12 | Alperen | FR-24, FR-25 | Should | No |
 | 14 | US-05 | [#123](https://github.com/Orkun174/token-learning-platform/issues/123) | As a user, I can see my transaction history. | Entries are listed newest first with type, amount and booking; a limit outside 1–100 returns 400. | `GET /wallet/transactions` | 3 | US-04 | Alperen | FR-09 | Should | No |
-| 15 | US-14 | [#124](https://github.com/Orkun174/token-learning-platform/issues/124) | As an administrator, I can resolve a dispute by refunding the pupil or paying the educator. | An administrator selects `RESOLVED_REFUND` or `RESOLVED_RELEASE`. For `EDUCATOR_ABSENT`, the booking becomes `NO_SHOW` and the pupil receives a refund. Each resolution is logged and moves tokens through a compensating ledger entry. | `GET /admin/disputes`, `POST /admin/disputes/{disputeId}/resolution` | 5 | US-13 | Yusuf | FR-21 | Should | No |
+| 15 | US-14 | [#124](https://github.com/Orkun174/token-learning-platform/issues/124) | As an administrator, I can resolve a dispute by refunding the pupil or paying the educator. | An administrator selects `RESOLVED_REFUND` or `RESOLVED_RELEASE`. For `EDUCATOR_ABSENT`, the booking becomes `NO_SHOW` and the pupil receives a refund. Each resolution is logged and moves tokens through a compensating ledger entry. | `GET /admin/disputes`, `POST /admin/disputes/{disputeId}/resolution` | 5 | US-13 | Alperen | FR-21 | Should | No |
 | 16 | US-16 | [#125](https://github.com/Orkun174/token-learning-platform/issues/125) | As a user, I receive an email when a booking is confirmed and before the lesson starts. | An email is sent on confirmation and as a reminder; a failed email does not change the booking status. | Confirmation event and scheduled reminder | 3 | US-10 | Orkun | FR-23 | Could | No |
-| 17 | US-02 | [#126](https://github.com/Orkun174/token-learning-platform/issues/126) | As a user, I can edit my profile with my skills, interests and availability. | Changes are saved and used in lesson search; invalid availability ranges return 400. | `GET /users/me`, `PATCH /users/me`, `GET /lessons` | 3 | US-01 | Berat | FR-04, FR-05 | Could | No |
+| 17 | US-02 | [#126](https://github.com/Orkun174/token-learning-platform/issues/126) | As a user, I can edit my profile with my skills, interests and availability. | Changes are saved and used in lesson search; invalid availability ranges return 400. | `GET /users/me`, `PATCH /users/me`, `GET /lessons` | 3 | US-01 | Onur | FR-04, FR-05 | Could | No |
 | 18 | US-18 | [#127](https://github.com/Orkun174/token-learning-platform/issues/127) | As an educator, I can publish free short lessons and documents on my profile. | Content is visible on the profile; unsupported file types are rejected. | `POST /contents`, `GET /users/{userId}/contents`, `GET /contents/{contentId}` | 5 | US-02 | Onur | FR-26 | Could | No |
 | 19 | US-19 | [#128](https://github.com/Orkun174/token-learning-platform/issues/128) | As an educator, I earn a capped token reward when many users use my content. | 1 token per 10 unique users who completed at least one lesson; at most 20 tokens per month; `CONTENT_REWARD` entry. | Monthly reward job. Read entries with `GET /wallet/transactions`. | 5 | US-18, US-03 | Arda | FR-27 | Could | No |
 | 20 | US-20 | [#129](https://github.com/Orkun174/token-learning-platform/issues/129) | As a participant, I can send booking-related messages to the other side. | Only the two participants of a booking can read and send its messages. | `GET /bookings/{bookingId}/messages`, `POST /bookings/{bookingId}/messages` | 3 | US-09 | Yusuf | FR-28 | Could | No |
@@ -149,3 +149,33 @@ Stories are broken into technical tasks, listed in story priority order. Each ta
 | T-42 | US-20 | Restrict messages to the two participants |
 | T-43 | US-21 | Add the audit log view for administrators |
 | T-44 | US-21 | Add the reported content view with a role check |
+
+## 7. Final Scope
+
+Product Owner decision of December 14, 2026. All Must and Should stories are in scope. Of the Could stories only US-02 is in scope, because the time search of US-08 needs availability.
+
+| Story | Issue | Owner | Final status |
+| --- | --- | --- | --- |
+| US-01 | #110 | Arda | Implemented |
+| US-03 | #112 | Alperen | Implemented |
+| US-04 | #111 | Alperen | Implemented |
+| US-05 | #123 | Alperen | Implemented |
+| US-06 | #113 | Onur | Implemented |
+| US-07 | #114 | Onur | Implemented |
+| US-08 | #115 | Onur | Implemented; the date filter is open (#199) |
+| US-09 | #116 | Alperen | Implemented |
+| US-10 | #117 | Alperen | Implemented |
+| US-11 | #119 | Arda | Implemented |
+| US-12 | #118 | Arda | Implemented |
+| US-15 | #121 | Orkun | Implemented; the web button is part of #217 |
+| US-02 | #126 | Onur | In scope, not implemented yet |
+| US-13 | #120 | Alperen | In scope, not implemented yet |
+| US-14 | #124 | Alperen | In scope, not implemented yet |
+| US-17 | #122 | Alperen | In scope, not implemented yet |
+| US-16 | #125 | Orkun | Out of scope |
+| US-18 | #127 | Onur | Out of scope |
+| US-19 | #128 | Arda | Out of scope |
+| US-20 | #129 | Yusuf | Out of scope |
+| US-21 | #130 | Berat | Out of scope |
+
+The out of scope stories have Could priority. The main user journey does not need them and there is not enough time before the final deadline of December 27, 2026.

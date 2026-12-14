@@ -1,8 +1,14 @@
 export type BookingStatus =
   'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'DISPUTED';
 
-export type DisputeReason =
-  'EDUCATOR_ABSENT' | 'LESSON_NOT_DELIVERED' | 'OTHER';
+export const BOOKING_STATUSES: readonly BookingStatus[] = [
+  'PENDING',
+  'CONFIRMED',
+  'COMPLETED',
+  'CANCELLED',
+  'NO_SHOW',
+  'DISPUTED',
+];
 
 /** Matches `components.schemas.NewBooking` in openapi.yaml. */
 export interface NewBookingDto {
@@ -53,3 +59,5 @@ export interface Rating {
   comment: string | null;
   createdAt: string;
 }
+
+export type DisputeReason = 'DISPUTED';

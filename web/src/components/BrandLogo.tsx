@@ -7,7 +7,7 @@ export function BrandLogo({ compact = false }: BrandLogoProps) {
     <div className="paresedu-logo" aria-label="paresedu — Teach. Earn. Learn.">
       <img
         className="paresedu-mark"
-        src="/paresedu-logo.jpg"
+        src="/paresedu-logo.jpg?v=2"
         alt="paresedu logo"
         width={42}
         height={42}

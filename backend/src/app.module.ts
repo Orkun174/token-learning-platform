@@ -4,6 +4,7 @@ import { BookingsModule } from './bookings/bookings.module';
 import { CommonAuthModule } from './common/auth/common-auth.module';
 import { HealthModule } from './health/health.module';
 import { LessonsModule } from './lessons/lessons.module';
+import { RatingsModule } from './ratings/ratings.module';
 import { WalletModule } from './wallet/wallet.module';
 
 @Module({
@@ -14,6 +15,7 @@ import { WalletModule } from './wallet/wallet.module';
     AuthModule,
     LessonsModule,
     BookingsModule,
+    RatingsModule,
   ],
 })
 export class AppModule {}

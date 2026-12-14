@@ -1,15 +1,8 @@
 export type BookingStatus =
-  | 'PENDING'
-  | 'CONFIRMED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'NO_SHOW'
-  | 'DISPUTED';
+  'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'DISPUTED';
 
 export type DisputeReason =
-  | 'EDUCATOR_ABSENT'
-  | 'LESSON_NOT_DELIVERED'
-  | 'OTHER';
+  'EDUCATOR_ABSENT' | 'LESSON_NOT_DELIVERED' | 'OTHER';
 
 /** Matches `components.schemas.NewBooking` in openapi.yaml. */
 export interface NewBookingDto {

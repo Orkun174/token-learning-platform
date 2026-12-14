@@ -2,7 +2,16 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
 import { LessonsService } from '../lessons/lessons.service';
 import { WalletService } from '../wallet/wallet.service';
-import { Booking, BookingStatus, Dispute, DisputeReason, NewBookingDto, NewDisputeDto, NewRatingDto, Rating } from './bookings.types';
+import {
+  Booking,
+  BookingStatus,
+  Dispute,
+  DisputeReason,
+  NewBookingDto,
+  NewDisputeDto,
+  NewRatingDto,
+  Rating,
+} from './bookings.types';
 
 const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
   'PENDING',
@@ -67,35 +76,142 @@ export class BookingsService {
       .map((b) => ({ ...b }));
   }
 
-  openDispute(userId: string, bookingId: string, body: NewDisputeDto, now: Date = new Date()): Promise<Dispute> {
+  openDispute(
+    userId: string,
+    bookingId: string,
+    body: NewDisputeDto,
+    now: Date = new Date(),
+  ): Promise<Dispute> {
     return this.withBookingLock(bookingId, () => {
       const b = this.bookingsById.get(bookingId);
-      if (!b) throw new ProblemException(HttpStatus.NOT_FOUND, 'Not found', 'NOT_FOUND', 'Booking not found');
-      if (b.pupilId !== userId) throw new ProblemException(HttpStatus.FORBIDDEN, 'Forbidden', 'FORBIDDEN', 'Only pupil can dispute');
-      if (b.status !== 'CONFIRMED') throw new ProblemException(HttpStatus.CONFLICT, 'Invalid status transition', 'INVALID_STATUS_TRANSITION', 'Must be CONFIRMED');
-      if (b.disputeDeadline !== null && now.getTime() > Date.parse(b.disputeDeadline)) throw new ProblemException(HttpStatus.CONFLICT, 'Dispute window closed', 'DISPUTE_WINDOW_CLOSED', 'Window passed');
-      if (!body || typeof body.reason !== 'string' || !['EDUCATOR_ABSENT','LESSON_NOT_DELIVERED','OTHER'].includes(body.reason)) throw new ProblemException(HttpStatus.BAD_REQUEST, 'Invalid request', 'VALIDATION_ERROR', 'Invalid reason');
-      const details = typeof body.details === 'string' && body.details.trim().length > 0 ? body.details.trim() : null;
+      if (!b)
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          'Booking not found',
+        );
+      if (b.pupilId !== userId)
+        throw new ProblemException(
+          HttpStatus.FORBIDDEN,
+          'Forbidden',
+          'FORBIDDEN',
+          'Only pupil can dispute',
+        );
+      if (b.status !== 'CONFIRMED')
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          'Must be CONFIRMED',
+        );
+      if (
+        b.disputeDeadline !== null &&
+        now.getTime() > Date.parse(b.disputeDeadline)
+      )
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute window closed',
+          'DISPUTE_WINDOW_CLOSED',
+          'Window passed',
+        );
+      if (
+        !body ||
+        typeof body.reason !== 'string' ||
+        !['EDUCATOR_ABSENT', 'LESSON_NOT_DELIVERED', 'OTHER'].includes(
+          body.reason,
+        )
+      )
+        throw new ProblemException(
+          HttpStatus.BAD_REQUEST,
+          'Invalid request',
+          'VALIDATION_ERROR',
+          'Invalid reason',
+        );
+      const details =
+        typeof body.details === 'string' && body.details.trim().length > 0
+          ? body.details.trim()
+          : null;
       this.disputeCounter += 1;
-      const dsp: Dispute = { id: 'dsp-' + this.disputeCounter, bookingId: b.id, openedBy: userId, reason: body.reason as DisputeReason, details, status: 'OPEN', createdAt: now.toISOString() };
+      const dsp: Dispute = {
+        id: 'dsp-' + this.disputeCounter,
+        bookingId: b.id,
+        openedBy: userId,
+        reason: body.reason as DisputeReason,
+        details,
+        status: 'OPEN',
+        createdAt: now.toISOString(),
+      };
       this.disputesByBookingId.set(b.id, dsp);
       this.bookingsById.set(b.id, { ...b, status: 'DISPUTED' });
       return { ...dsp };
     });
   }
 
-  rateBooking(userId: string, bookingId: string, body: NewRatingDto, now: Date = new Date()): Rating {
+  rateBooking(
+    userId: string,
+    bookingId: string,
+    body: NewRatingDto,
+    now: Date = new Date(),
+  ): Rating {
     const b = this.bookingsById.get(bookingId);
-    if (!b) throw new ProblemException(HttpStatus.NOT_FOUND, 'Not found', 'NOT_FOUND', 'Booking not found');
-    if (b.pupilId !== userId && b.educatorId !== userId) throw new ProblemException(HttpStatus.FORBIDDEN, 'Forbidden', 'FORBIDDEN', 'Participants only');
-    if (b.status !== 'COMPLETED') throw new ProblemException(HttpStatus.CONFLICT, 'Invalid status transition', 'INVALID_STATUS_TRANSITION', 'Must be COMPLETED');
+    if (!b)
+      throw new ProblemException(
+        HttpStatus.NOT_FOUND,
+        'Not found',
+        'NOT_FOUND',
+        'Booking not found',
+      );
+    if (b.pupilId !== userId && b.educatorId !== userId)
+      throw new ProblemException(
+        HttpStatus.FORBIDDEN,
+        'Forbidden',
+        'FORBIDDEN',
+        'Participants only',
+      );
+    if (b.status !== 'COMPLETED')
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        'Invalid status transition',
+        'INVALID_STATUS_TRANSITION',
+        'Must be COMPLETED',
+      );
     const k = bookingId + ':' + userId;
-    if (this.ratingsByBookingAndUser.has(k)) throw new ProblemException(HttpStatus.CONFLICT, 'Duplicate rating', 'DUPLICATE_RATING', 'Already rated');
-    if (!body || typeof body.score !== 'number' || !Number.isInteger(body.score) || body.score < 1 || body.score > 5) throw new ProblemException(HttpStatus.BAD_REQUEST, 'Invalid request', 'VALIDATION_ERROR', 'Score 1-5 required');
-    const comment = typeof body.comment === 'string' && body.comment.trim().length > 0 ? body.comment.trim() : null;
+    if (this.ratingsByBookingAndUser.has(k))
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        'Duplicate rating',
+        'DUPLICATE_RATING',
+        'Already rated',
+      );
+    if (
+      !body ||
+      typeof body.score !== 'number' ||
+      !Number.isInteger(body.score) ||
+      body.score < 1 ||
+      body.score > 5
+    )
+      throw new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid request',
+        'VALIDATION_ERROR',
+        'Score 1-5 required',
+      );
+    const comment =
+      typeof body.comment === 'string' && body.comment.trim().length > 0
+        ? body.comment.trim()
+        : null;
     const toUserId = userId === b.pupilId ? b.educatorId : b.pupilId;
     this.ratingCounter += 1;
-    const rat: Rating = { id: 'rat-' + this.ratingCounter, bookingId: b.id, fromUserId: userId, toUserId, score: body.score, comment, createdAt: now.toISOString() };
+    const rat: Rating = {
+      id: 'rat-' + this.ratingCounter,
+      bookingId: b.id,
+      fromUserId: userId,
+      toUserId,
+      score: body.score,
+      comment,
+      createdAt: now.toISOString(),
+    };
     this.ratingsByBookingAndUser.set(k, rat);
     return { ...rat };
   }

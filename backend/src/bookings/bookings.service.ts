@@ -159,6 +159,33 @@ export class BookingsService {
     return { ...booking };
   }
 
+  /**
+   * Lists bookings where the signed-in user is either the pupil or the educator,
+   * optionally filtered by status, ordered by start time descending (#216).
+   */
+  listBookings(userId: string, status?: BookingStatus): Booking[] {
+    const matches: Booking[] = [];
+    for (const booking of this.bookingsById.values()) {
+      if (booking.pupilId !== userId && booking.educatorId !== userId) {
+        continue;
+      }
+      if (status !== undefined && booking.status !== status) {
+        continue;
+      }
+      matches.push({ ...booking });
+    }
+
+    matches.sort((a, b) => {
+      const startDiff = Date.parse(b.startsAt) - Date.parse(a.startsAt);
+      if (startDiff !== 0) {
+        return startDiff;
+      }
+      return b.id.localeCompare(a.id);
+    });
+
+    return matches;
+  }
+
   getBooking(userId: string, bookingId: string): Booking {
     const booking = this.bookingsById.get(bookingId);
     if (!booking) {

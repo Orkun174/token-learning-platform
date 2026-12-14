@@ -147,6 +147,8 @@ describe('BookingsService (US-09 & US-10)', () => {
     );
     expect(confirmed.status).toBe('CONFIRMED');
     expect(confirmed.meetingLink).toBeTruthy();
+    // US-15: the room name must not be guessable from the booking ID.
+    expect(confirmed.meetingLink).not.toContain(booking.id);
     expect(confirmed.disputeDeadline).toBe('2099-12-21T11:00:00.000Z');
 
     expect(walletService.getBalance(pupilId)).toEqual({

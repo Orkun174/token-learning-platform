@@ -3,6 +3,7 @@ import { ProblemException } from '../common/problem.exception';
 import { LessonsService } from '../lessons/lessons.service';
 import { WalletService } from '../wallet/wallet.service';
 import { Booking, BookingStatus, NewBookingDto } from './bookings.types';
+import { meetingLinkProviderFromEnv } from './meeting-link';
 
 const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
   'PENDING',
@@ -47,6 +48,7 @@ export class BookingsService {
       'REPEAT_LESSON_WINDOW_DAYS',
       DEFAULT_REPEAT_LESSON_WINDOW_DAYS,
     ) * TWENTY_FOUR_HOURS_MS;
+  private readonly createMeetingLink = meetingLinkProviderFromEnv();
 
   constructor(
     private readonly lessonsService: LessonsService,
@@ -301,7 +303,7 @@ export class BookingsService {
       const confirmed: Booking = {
         ...booking,
         status: 'CONFIRMED',
-        meetingLink: `https://meet.tokenlearning.local/${booking.id}`,
+        meetingLink: this.createMeetingLink(),
         disputeDeadline,
       };
       this.bookingsById.set(booking.id, confirmed);

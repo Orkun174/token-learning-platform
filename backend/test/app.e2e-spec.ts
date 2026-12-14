@@ -526,6 +526,32 @@ describe('API (e2e)', () => {
         .set('Authorization', `Bearer ${pupil.accessToken}`)
         .expect(200)
         .expect({ userId: pupil.userId, tokenBalance: 10, heldTokens: 0 });
+
+      // US-15 (T-26): only the two participants see the meeting link.
+      const confirmed = await request(app.getHttpServer())
+        .post(`/api/bookings/${bookingId}/confirm`)
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200);
+      const { meetingLink } = confirmed.body as BookingBody;
+      expect(meetingLink).toMatch(/^https:\/\//);
+
+      for (const participant of [educator, pupil]) {
+        await request(app.getHttpServer())
+          .get(`/api/bookings/${bookingId}`)
+          .set('Authorization', `Bearer ${participant.accessToken}`)
+          .expect(200)
+          .expect((res) =>
+            expect((res.body as BookingBody).meetingLink).toBe(meetingLink),
+          );
+      }
+
+      await request(app.getHttpServer())
+        .get(`/api/bookings/${bookingId}`)
+        .set('Authorization', `Bearer ${outsider.accessToken}`)
+        .expect(403)
+        .expect((res) =>
+          expect(JSON.stringify(res.body)).not.toContain(meetingLink),
+        );
     });
   });
 });

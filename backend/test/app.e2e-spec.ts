@@ -404,6 +404,7 @@ describe('API (e2e)', () => {
     it('booking and transaction endpoints return 401 without a bearer token', async () => {
       const server = app.getHttpServer();
       await request(server).get('/api/wallet/transactions').expect(401);
+      await request(server).get('/api/bookings').expect(401);
       await request(server)
         .post('/api/bookings')
         .send({ lessonId: 'lsn-1', startsAt: futureStart(0) })
@@ -552,6 +553,115 @@ describe('API (e2e)', () => {
         .expect((res) =>
           expect(JSON.stringify(res.body)).not.toContain(meetingLink),
         );
+    });
+
+    it('GET /api/bookings lists only the signed-in user bookings and filters by status (#216)', async () => {
+      const educator = await signIn('gho_edu_list');
+      const pupil = await signIn('gho_pupil_list');
+      const outsider = await signIn('gho_outsider_list');
+
+      const educatorLesson = lessonsService.registerLesson({
+        educatorId: educator.userId,
+        subject: 'Algorithms',
+        level: 'INTERMEDIATE',
+        durationMinutes: 60,
+        price: 4,
+      });
+      const pupilLesson = lessonsService.registerLesson({
+        educatorId: pupil.userId,
+        subject: 'SQL',
+        level: 'BEGINNER',
+        durationMinutes: 45,
+        price: 3,
+      });
+
+      const pendingRes = await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .send({ lessonId: educatorLesson.id, startsAt: futureStart(0) })
+        .expect(201);
+      const pendingBooking = pendingRes.body as BookingBody;
+
+      const confirmedRes = await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .send({ lessonId: educatorLesson.id, startsAt: futureStart(1) })
+        .expect(201);
+      const confirmedBooking = confirmedRes.body as BookingBody;
+
+      await request(app.getHttpServer())
+        .post(`/api/bookings/${confirmedBooking.id}/confirm`)
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200);
+
+      // Outsider books pupil's lesson, so pupil participates as educator here.
+      const asEducatorRes = await request(app.getHttpServer())
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${outsider.accessToken}`)
+        .send({ lessonId: pupilLesson.id, startsAt: futureStart(2) })
+        .expect(201);
+      const asEducatorBooking = asEducatorRes.body as BookingBody;
+
+      // Educator sees only bookings for their lesson (newest first).
+      const educatorAll = await request(app.getHttpServer())
+        .get('/api/bookings')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200);
+      expect((educatorAll.body as BookingBody[]).map((b) => b.id)).toEqual([
+        confirmedBooking.id,
+        pendingBooking.id,
+      ]);
+
+      // Pupil sees bookings where they are pupil OR educator.
+      const pupilAll = await request(app.getHttpServer())
+        .get('/api/bookings')
+        .set('Authorization', `Bearer ${pupil.accessToken}`)
+        .expect(200);
+      expect((pupilAll.body as BookingBody[]).map((b) => b.id)).toEqual([
+        asEducatorBooking.id,
+        confirmedBooking.id,
+        pendingBooking.id,
+      ]);
+
+      // Outsider sees only their own booking.
+      const outsiderAll = await request(app.getHttpServer())
+        .get('/api/bookings')
+        .set('Authorization', `Bearer ${outsider.accessToken}`)
+        .expect(200);
+      expect((outsiderAll.body as BookingBody[]).map((b) => b.id)).toEqual([
+        asEducatorBooking.id,
+      ]);
+
+      // Status filter works accurately.
+      const onlyPending = await request(app.getHttpServer())
+        .get('/api/bookings?status=PENDING')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200);
+      expect((onlyPending.body as BookingBody[]).map((b) => b.id)).toEqual([
+        pendingBooking.id,
+      ]);
+
+      const onlyConfirmed = await request(app.getHttpServer())
+        .get('/api/bookings?status=CONFIRMED')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(200);
+      expect((onlyConfirmed.body as BookingBody[]).map((b) => b.id)).toEqual([
+        confirmedBooking.id,
+      ]);
+
+      // Invalid or repeated status returns 400 VALIDATION_ERROR.
+      await request(app.getHttpServer())
+        .get('/api/bookings?status=INVALID')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(400)
+        .expect('Content-Type', /application\/problem\+json/)
+        .expect(expectCode('VALIDATION_ERROR'));
+
+      await request(app.getHttpServer())
+        .get('/api/bookings?status=PENDING&status=CONFIRMED')
+        .set('Authorization', `Bearer ${educator.accessToken}`)
+        .expect(400)
+        .expect(expectCode('VALIDATION_ERROR'));
     });
   });
 });

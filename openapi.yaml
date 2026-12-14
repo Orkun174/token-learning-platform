@@ -235,6 +235,33 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /bookings:
+    get:
+      tags: [Bookings]
+      summary: List the bookings of the current user
+      description: >-
+        Returns only bookings in which the signed-in user is the pupil or the
+        educator, ordered by start time descending.
+      operationId: listBookings
+      parameters:
+        - in: query
+          name: status
+          required: false
+          description: Only return bookings with this status
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
+      responses:
+        '200':
+          description: Bookings of the current user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags: [Bookings]
       summary: Request a lesson slot

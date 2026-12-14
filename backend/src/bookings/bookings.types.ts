@@ -1,6 +1,15 @@
 export type BookingStatus =
   'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'DISPUTED';
 
+export const BOOKING_STATUSES: readonly BookingStatus[] = [
+  'PENDING',
+  'CONFIRMED',
+  'COMPLETED',
+  'CANCELLED',
+  'NO_SHOW',
+  'DISPUTED',
+];
+
 /** Matches `components.schemas.NewBooking` in openapi.yaml. */
 export interface NewBookingDto {
   lessonId?: unknown;

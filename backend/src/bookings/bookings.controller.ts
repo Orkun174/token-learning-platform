@@ -6,17 +6,64 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../common/auth/auth-token.service';
 import { BearerAuthGuard, CurrentUser } from '../common/auth/bearer-auth.guard';
+import { ProblemException } from '../common/problem.exception';
 import { BookingsService } from './bookings.service';
-import type { Booking, NewBookingDto } from './bookings.types';
+import {
+  BOOKING_STATUSES,
+  type Booking,
+  type BookingStatus,
+  type NewBookingDto,
+} from './bookings.types';
+
+const VALID_BOOKING_STATUSES: ReadonlySet<string> = new Set(BOOKING_STATUSES);
 
 @Controller('bookings')
 @UseGuards(BearerAuthGuard)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
+
+  @Get()
+  listBookings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('status') rawStatus?: unknown,
+  ): Booking[] {
+    if (rawStatus === undefined) {
+      return this.bookingsService.listBookings(user.userId);
+    }
+
+    if (typeof rawStatus !== 'string') {
+      throw new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid request',
+        'VALIDATION_ERROR',
+        'status must be given once',
+      );
+    }
+
+    const trimmed = rawStatus.trim();
+    if (trimmed === '') {
+      return this.bookingsService.listBookings(user.userId);
+    }
+
+    if (!VALID_BOOKING_STATUSES.has(trimmed)) {
+      throw new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid request',
+        'VALIDATION_ERROR',
+        `status must be one of ${BOOKING_STATUSES.join(', ')}`,
+      );
+    }
+
+    return this.bookingsService.listBookings(
+      user.userId,
+      trimmed as BookingStatus,
+    );
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)

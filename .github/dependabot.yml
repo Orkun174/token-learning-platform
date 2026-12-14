@@ -16,6 +16,10 @@ updates:
       prefix: chore
       include: scope
     groups:
+      # @eslint/js needs the same major version as eslint, so they move together.
+      api-eslint-major:
+        patterns: [eslint, '@eslint/js']
+        update-types: [major]
       api-minor-and-patch:
         update-types: [minor, patch]
 

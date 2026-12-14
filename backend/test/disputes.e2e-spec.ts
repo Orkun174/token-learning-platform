@@ -78,15 +78,45 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
         ),
       );
 
-    // Confirm booking -> tokens held in escrow
+    // Confirm future booking -> cannot dispute before lesson starts (409 INVALID_STATUS_TRANSITION)
     await request(app.getHttpServer())
       .post(`/api/bookings/${bookingId}/confirm`)
       .set('Authorization', `Bearer ${educator.accessToken}`)
       .expect(200);
 
-    // Invalid reason -> 400
     await request(app.getHttpServer())
       .post(`/api/bookings/${bookingId}/disputes`)
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .send({ reason: 'EDUCATOR_ABSENT' })
+      .expect(409)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect((res) =>
+        expect((res.body as { code: string }).code).toBe(
+          'INVALID_STATUS_TRANSITION',
+        ),
+      );
+
+    // Create and confirm a lesson that starts shortly, then wait until it has started
+    const startedRes = await request(app.getHttpServer())
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .send({
+        lessonId: lesson.id,
+        startsAt: new Date(Date.now() + 400).toISOString(),
+      })
+      .expect(201);
+    const startedBookingId = (startedRes.body as { id: string }).id;
+
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${startedBookingId}/confirm`)
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .expect(200);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    // Invalid reason -> 400
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${startedBookingId}/disputes`)
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .send({ reason: 'NO_SUCH_REASON' })
       .expect(400)
@@ -96,7 +126,7 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
 
     // Educator cannot open a dispute -> 403
     await request(app.getHttpServer())
-      .post(`/api/bookings/${bookingId}/disputes`)
+      .post(`/api/bookings/${startedBookingId}/disputes`)
       .set('Authorization', `Bearer ${educator.accessToken}`)
       .send({ reason: 'OTHER' })
       .expect(403)
@@ -106,13 +136,13 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
 
     // Pupil opens dispute -> 201 Created
     await request(app.getHttpServer())
-      .post(`/api/bookings/${bookingId}/disputes`)
+      .post(`/api/bookings/${startedBookingId}/disputes`)
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .send({ reason: 'EDUCATOR_ABSENT', details: 'No show' })
       .expect(201)
       .expect((res) =>
         expect(res.body).toMatchObject({
-          bookingId,
+          bookingId: startedBookingId,
           reason: 'EDUCATOR_ABSENT',
           status: 'OPEN',
           details: 'No show',
@@ -123,21 +153,22 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
 
     // Booking status is DISPUTED and tokens remain held even after scheduler runs
     await bookingsService.completeDueBookings(
-      new Date('2099-12-25T00:00:00.000Z'),
+      new Date(Date.now() + 48 * 60 * 60 * 1000),
     );
 
     await request(app.getHttpServer())
-      .get(`/api/bookings/${bookingId}`)
+      .get(`/api/bookings/${startedBookingId}`)
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .expect(200)
       .expect((res) =>
         expect((res.body as { status: string }).status).toBe('DISPUTED'),
       );
 
+    // Both bookings (5 tokens each) are held in escrow; educator was not paid for the disputed one
     await request(app.getHttpServer())
       .get('/api/wallet/balance')
       .set('Authorization', `Bearer ${pupil.accessToken}`)
       .expect(200)
-      .expect({ userId: pupil.userId, tokenBalance: 5, heldTokens: 5 });
+      .expect({ userId: pupil.userId, tokenBalance: 0, heldTokens: 10 });
   });
 });

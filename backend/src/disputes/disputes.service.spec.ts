@@ -18,6 +18,8 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
   const outsiderId = 'outsider-1';
   // 1-hour lesson: 10:00 -> 11:00; disputeDeadline = 2099-12-21T11:00:00.000Z
   const slotStart = '2099-12-20T10:00:00.000Z';
+  const beforeStart = new Date('2099-12-20T09:59:59.000Z');
+  const exactStart = new Date('2099-12-20T10:00:00.000Z');
   const exactDeadline = new Date('2099-12-21T11:00:00.000Z');
   const afterDeadline = new Date('2099-12-21T11:00:01.000Z');
 
@@ -91,6 +93,38 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
     );
     expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
     expect(walletService.getBalance(pupilId).heldTokens).toBe(6);
+  });
+
+  it('rejects disputes opened before the lesson starts with 409 INVALID_STATUS_TRANSITION', async () => {
+    const confirmed = await createConfirmedBooking();
+
+    await expect(
+      disputesService.openDispute(
+        pupilId,
+        confirmed.id,
+        { reason: 'EDUCATOR_ABSENT' },
+        beforeStart,
+      ),
+    ).rejects.toMatchObject({
+      problem: {
+        status: HttpStatus.CONFLICT,
+        code: 'INVALID_STATUS_TRANSITION',
+      },
+    });
+
+    // Booking stays CONFIRMED so it can still be cancelled before start
+    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
+      'CONFIRMED',
+    );
+
+    // At exact start time, opening a dispute is allowed
+    const dispute = await disputesService.openDispute(
+      pupilId,
+      confirmed.id,
+      { reason: 'EDUCATOR_ABSENT' },
+      exactStart,
+    );
+    expect(dispute.status).toBe('OPEN');
   });
 
   it('rejects disputes submitted after disputeDeadline with 409 DISPUTE_WINDOW_CLOSED (T-23)', async () => {

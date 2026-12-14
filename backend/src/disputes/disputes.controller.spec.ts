@@ -29,9 +29,10 @@ describe('DisputesController (US-13)', () => {
 
     const booking = bookingsService.createBooking('pupil-1', {
       lessonId: 'lsn-1',
-      startsAt: '2099-12-20T10:00:00.000Z',
+      startsAt: new Date(Date.now() + 250).toISOString(),
     });
     await bookingsService.confirmBooking('edu-1', booking.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     const dispute = await controller.openDispute(
       { userId: 'pupil-1', role: 'USER' },

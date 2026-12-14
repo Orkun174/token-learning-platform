@@ -369,6 +369,15 @@ export class BookingsService {
         );
       }
 
+      if (now.getTime() < Date.parse(booking.startsAt)) {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          'Cannot open a dispute before the lesson has started',
+        );
+      }
+
       if (
         booking.disputeDeadline === null ||
         now.getTime() > Date.parse(booking.disputeDeadline)

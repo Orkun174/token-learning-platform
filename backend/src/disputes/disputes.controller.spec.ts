@@ -1,0 +1,48 @@
+import { BookingsService } from '../bookings/bookings.service';
+import { LessonsService } from '../lessons/lessons.service';
+import { LedgerStore } from '../wallet/ledger.store';
+import { WalletService } from '../wallet/wallet.service';
+import { DisputesController } from './disputes.controller';
+import { InMemoryDisputesRepository } from './disputes.repository';
+import { DisputesService } from './disputes.service';
+
+describe('DisputesController (US-13)', () => {
+  it('delegates openDispute to DisputesService', async () => {
+    const lessonsService = new LessonsService();
+    const walletService = new WalletService(new LedgerStore());
+    const bookingsService = new BookingsService(lessonsService, walletService);
+    const disputesService = new DisputesService(
+      bookingsService,
+      new InMemoryDisputesRepository(),
+    );
+    const controller = new DisputesController(disputesService);
+
+    lessonsService.registerLesson({
+      id: 'lsn-1',
+      educatorId: 'edu-1',
+      subject: 'Algorithms',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 5,
+    });
+    walletService.grantWelcomeBalance('pupil-1', 10);
+
+    const booking = bookingsService.createBooking('pupil-1', {
+      lessonId: 'lsn-1',
+      startsAt: '2099-12-20T10:00:00.000Z',
+    });
+    await bookingsService.confirmBooking('edu-1', booking.id);
+
+    const dispute = await controller.openDispute(
+      { userId: 'pupil-1', role: 'USER' },
+      booking.id,
+      { reason: 'EDUCATOR_ABSENT' },
+    );
+
+    expect(dispute).toMatchObject({
+      bookingId: booking.id,
+      reason: 'EDUCATOR_ABSENT',
+      status: 'OPEN',
+    });
+  });
+});

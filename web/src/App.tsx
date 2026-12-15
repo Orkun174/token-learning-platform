@@ -1,3 +1,4 @@
+import { BrandLogo } from "./components/BrandLogo"
 import { useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
 import { ApiStatus } from "./components/ApiStatus"
@@ -65,7 +66,7 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand"><h1>Token Learning Platform</h1><ApiStatus /></div>
+        <div className="brand"><BrandLogo /><ApiStatus /></div>
         {session ? (
           <nav className="topnav" aria-label="Primary">
             {NAV_ITEMS.map((item) => (

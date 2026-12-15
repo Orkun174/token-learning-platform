@@ -424,6 +424,65 @@ export class BookingsService {
   }
 
   /**
+   * US-14 (T-31, FR-21): Resolves a DISPUTED booking via a compensating escrow
+   * ledger entry and updates the booking status atomically under the booking lock:
+   * - `RESOLVED_RELEASE` -> `ESCROW_RELEASE` to educator, booking `COMPLETED`
+   * - `RESOLVED_REFUND`  -> `ESCROW_REFUND` to pupil, booking `CANCELLED`
+   * - `NO_SHOW`          -> `ESCROW_REFUND` to pupil, booking `NO_SHOW`
+   */
+  resolveDisputedBooking(
+    bookingId: string,
+    decision: 'RESOLVED_REFUND' | 'RESOLVED_RELEASE' | 'NO_SHOW',
+  ): Promise<Booking> {
+    return this.withBookingLock(bookingId, () => {
+      const booking = this.bookingsById.get(bookingId);
+      if (!booking) {
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          `Booking ${bookingId} was not found`,
+        );
+      }
+
+      if (booking.status !== 'DISPUTED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute already resolved',
+          'DISPUTE_ALREADY_RESOLVED',
+          `Booking ${bookingId} is not in DISPUTED status`,
+        );
+      }
+
+      let nextStatus: BookingStatus;
+      if (decision === 'RESOLVED_RELEASE') {
+        this.walletService.releaseEscrow(
+          booking.pupilId,
+          booking.educatorId,
+          booking.id,
+          booking.tokenCost,
+        );
+        nextStatus = 'COMPLETED';
+      } else {
+        this.walletService.refundEscrow(
+          booking.pupilId,
+          booking.id,
+          booking.tokenCost,
+        );
+        nextStatus = decision === 'NO_SHOW' ? 'NO_SHOW' : 'CANCELLED';
+      }
+
+      const resolved: Booking = {
+        ...booking,
+        status: nextStatus,
+        meetingLink: null,
+      };
+      this.bookingsById.set(booking.id, resolved);
+      return { ...resolved };
+    });
+  }
+
+  /**
    * US-12 (T-19, T-20): Complete every CONFIRMED booking whose dispute window
    * (`disputeDeadline` = endsAt + 24 h) has passed without a dispute, and pay
    * the educator with one ESCROW_RELEASE. Disputed, cancelled and pending

@@ -1,7 +1,8 @@
 name: CI
 
 # Lint, build and unit tests with a 50% coverage gate for the API and the
-# web application (#158, #159), and a Docker Compose smoke test (#157).
+# web application (#158, #159), a Docker Compose smoke test (#157) and the
+# browser end-to-end tests against the Compose set-up (#222).
 on:
   pull_request:
     branches: [develop, main]
@@ -194,3 +195,58 @@ jobs:
       - name: Stop the platform
         if: always()
         run: docker compose down -v
+
+  browser-e2e:
+    name: Browser E2E – booking and wallet
+    runs-on: ubuntu-latest
+    env:
+      # Its own project, volumes and port 8443, as described in e2e/README.md.
+      COMPOSE: docker compose -p tlp-e2e --env-file .env.example -f docker-compose.yml -f e2e/compose.test.yml
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix e2e
+
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the test stack
+        run: $COMPOSE up -d --build --wait --wait-timeout 180
+
+      - name: Browser tests
+        run: npm test --prefix e2e
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-browser-e2e
+          path: e2e/reports/
+          if-no-files-found: ignore
+
+      - name: Publish test report
+        if: always() && hashFiles('e2e/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: Browser E2E test report
+          path: e2e/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Show logs on failure
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+      - name: Stop the test stack
+        if: always()
+        run: $COMPOSE down -v

@@ -173,4 +173,23 @@ describe('MyBookingsView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm Booking' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Already confirmed/i)
   })
+  it('hides Confirm Booking button for pupils', async () => {
+    renderView([booking], pupil)
+    await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: 'Confirm Booking' })).not.toBeInTheDocument()
+  })
+
+  it('prevents unrelated users from performing booking actions', async () => {
+    const outsider: AuthSession = { ...pupil, userId: 'outsider-1' }
+    renderView([
+      { ...booking, id: 'booking-pending', status: 'PENDING' },
+      { ...booking, id: 'booking-confirmed', status: 'CONFIRMED' },
+      { ...booking, id: 'booking-completed', status: 'COMPLETED' },
+    ], outsider)
+    await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: 'Confirm Booking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel Booking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open Dispute' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rate Participant' })).not.toBeInTheDocument()
+  })
 })

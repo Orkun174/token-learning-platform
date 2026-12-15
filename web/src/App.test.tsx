@@ -66,4 +66,20 @@ describe("Token Learning Platform Web MVP", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Find a Lesson" })).toBeInTheDocument())
     expect(await screen.findByText("Calculus")).toBeInTheDocument()
   })
+  it("loads bookings automatically on sign-in", async () => {
+    const b = { id: "bkg-9902", lessonId: "lsn-301", pupilId: "usr-101", educatorId: "edu-202", startsAt: "2026-12-12T10:00:00Z", endsAt: "2026-12-12T11:00:00Z", tokenCost: 12, status: "CONFIRMED", meetingLink: "https://meet.jit.si/bkg-9902", disputeDeadline: null }
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === "/api/health") return jsonRes({ status: "ok" })
+      if (url === "/api/auth/login") return jsonRes({ accessToken: "jwt-123", userId: "usr-101", role: "USER", isNewUser: false })
+      if (url.startsWith("/api/bookings") && (!init?.method || init.method === "GET")) return jsonRes([b])
+      if (url.startsWith("/api/lessons")) return jsonRes([SAMPLE_LESSON])
+      return Promise.reject(new Error(url))
+    }))
+    render(<App />)
+    fireEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }))
+    expect(await screen.findByText("Linear Algebra")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "My Bookings" }))
+    expect(await screen.findByText(/bkg-9902/i)).toBeInTheDocument()
+  })
 })

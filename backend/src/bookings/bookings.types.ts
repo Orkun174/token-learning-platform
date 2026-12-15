@@ -60,4 +60,5 @@ export interface Rating {
   createdAt: string;
 }
 
-export type DisputeReason = 'DISPUTED';
+export type DisputeReason =
+  'EDUCATOR_ABSENT' | 'LESSON_NOT_DELIVERED' | 'OTHER';

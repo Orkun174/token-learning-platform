@@ -67,4 +67,41 @@ describe('BookingsController (listBookings #216)', () => {
       }
     }
   });
+  it('enforces auth guard metadata on controller (401 guard coverage)', () => {
+    const guards: unknown = Reflect.getMetadata(
+      '__guards__',
+      BookingsController,
+    );
+    expect(
+      Array.isArray(guards) ? guards.length : Boolean(guards),
+    ).toBeTruthy();
+  });
+  it('rejects cancelling another user booking with 403 and lists CANCELLED bookings', async () => {
+    const b = controller.createBooking(pupil, {
+      lessonId: 'lsn-1',
+      startsAt: '2099-12-22T10:00:00.000Z',
+    });
+    await expect(
+      controller.cancelBooking({ userId: 'stranger-1', role: 'USER' }, b.id),
+    ).rejects.toMatchObject({
+      problem: { status: HttpStatus.FORBIDDEN, code: 'FORBIDDEN' },
+    });
+    await controller.cancelBooking(pupil, b.id);
+    expect(
+      controller.listBookings(pupil, 'CANCELLED').some((x) => x.id === b.id),
+    ).toBe(true);
+  });
+  it('returns 409 INVALID_STATUS_TRANSITION when cancelling twice', async () => {
+    const b = controller.createBooking(pupil, {
+      lessonId: 'lsn-1',
+      startsAt: '2099-12-23T10:00:00.000Z',
+    });
+    await controller.cancelBooking(pupil, b.id);
+    await expect(controller.cancelBooking(pupil, b.id)).rejects.toMatchObject({
+      problem: {
+        status: HttpStatus.CONFLICT,
+        code: 'INVALID_STATUS_TRANSITION',
+      },
+    });
+  });
 });

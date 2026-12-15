@@ -6,7 +6,9 @@ import {
   confirmBooking,
   openDispute,
   rateBooking,
+  cancelBooking,
 } from '../api/bookings'
+import { ApiError } from '../api/client'
 import type { AuthSession, Booking } from '../types/api'
 
 vi.mock('../api/bookings', () => ({
@@ -139,5 +141,36 @@ describe('MyBookingsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit Rating' }))
     expect(await screen.findByRole('status')).toHaveTextContent(/rating has been recorded/i)
     expect(rateBooking).toHaveBeenCalledWith(pupil, 'booking-2', { score: 4, comment: 'Good lesson' })
+  })
+
+  it('allows cancelling a pending or confirmed booking', async () => {
+    const cancelled: Booking = { ...booking, status: 'CANCELLED' }
+    vi.mocked(cancelBooking).mockResolvedValue(cancelled)
+    const { onUpsertBooking } = renderView([booking])
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Booking' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/held tokens refunded/i)
+    expect(cancelBooking).toHaveBeenCalledWith(pupil, booking.id)
+    expect(onUpsertBooking).toHaveBeenCalledWith(cancelled)
+  })
+
+  it('calls onUnauthorized on 401 and displays API error detail on other errors', async () => {
+    vi.mocked(listBookings).mockRejectedValueOnce(new ApiError(401, 'Unauthorized', 'UNAUTHORIZED', 'Expired'))
+    const { onUnauthorized } = renderView()
+    await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1))
+
+    vi.mocked(confirmBooking).mockRejectedValueOnce(new ApiError(409, 'Conflict', 'INVALID_STATUS_TRANSITION', 'Already confirmed'))
+    renderView([booking], educator)
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Booking' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Already confirmed/i)
+  })
+  it('calls onUnauthorized on 401 and displays detail on 409 conflict', async () => {
+    vi.mocked(listBookings).mockRejectedValueOnce(new ApiError(401, 'Unauthorized', 'UNAUTHORIZED', 'Expired'))
+    const { onUnauthorized } = renderView()
+    await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1))
+    vi.mocked(listBookings).mockResolvedValueOnce([booking])
+    vi.mocked(confirmBooking).mockRejectedValueOnce(new ApiError(409, 'Conflict', 'INVALID_STATUS_TRANSITION', 'Already confirmed'))
+    renderView([booking], educator)
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Booking' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Already confirmed/i)
   })
 })

@@ -1,4 +1,6 @@
 import { ProblemException } from '../common/problem.exception';
+import { RatingsSummaryService } from '../ratings/ratings-summary.service';
+import { InMemoryRatingsRepository } from '../ratings/ratings.repository';
 import { LessonsController } from './lessons.controller';
 import { LessonsService } from './lessons.service';
 
@@ -81,5 +83,64 @@ describe('LessonsController search (US-08)', () => {
     expect(() => controller.searchLessons({ [name]: value })).toThrow(
       ProblemException,
     );
+  });
+
+  it('includes educatorRating and filters by minRating once ratings exist (US-17 / #122)', () => {
+    const ratingsRepo = new InMemoryRatingsRepository();
+    const ratedService = new LessonsService(
+      new RatingsSummaryService(ratingsRepo),
+    );
+    const ratedController = new LessonsController(ratedService);
+
+    ratedService.registerLesson({
+      educatorId: 'edu-top',
+      subject: 'Calculus',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 10,
+    });
+    ratedService.registerLesson({
+      educatorId: 'edu-mid',
+      subject: 'Calculus',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 10,
+    });
+    ratedService.registerLesson({
+      educatorId: 'edu-unrated',
+      subject: 'Calculus',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 10,
+    });
+
+    ratingsRepo.save({
+      bookingId: 'bkg-1',
+      raterId: 'p-1',
+      rateeId: 'edu-top',
+      score: 5,
+    });
+    ratingsRepo.save({
+      bookingId: 'bkg-2',
+      raterId: 'p-2',
+      rateeId: 'edu-mid',
+      score: 3,
+    });
+
+    const minFour = ratedController.searchLessons({ minRating: '4' });
+    expect(minFour).toHaveLength(1);
+    expect(minFour[0]).toMatchObject({
+      educatorId: 'edu-top',
+      educatorRating: 5,
+    });
+
+    const minThree = ratedController.searchLessons({ minRating: '3' });
+    expect(minThree.map((l) => l.educatorId)).toEqual(['edu-top', 'edu-mid']);
+    expect(minThree.map((l) => l.educatorRating)).toEqual([5, 3]);
+
+    const all = ratedController.searchLessons();
+    expect(
+      all.find((l) => l.educatorId === 'edu-unrated')?.educatorRating,
+    ).toBeUndefined();
   });
 });

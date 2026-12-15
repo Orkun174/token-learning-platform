@@ -96,7 +96,7 @@ export function App() {
               <CreateLessonView session={session} onCreated={() => navigate("/lessons")} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/bookings" ? (
-              <MyBookingsView session={session} bookings={bookings} onUpsertBooking={upsertBooking} onUnauthorized={handleSignOut} />
+              <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
           </>

@@ -233,10 +233,10 @@ describe('BookingsService (US-09 & US-10)', () => {
       ['a blank lessonId', { lessonId: '  ', startsAt: slotStart }],
       ['a non-string startsAt', { lessonId: 'lsn-1', startsAt: 123 }],
     ])('rejects %s with 400 VALIDATION_ERROR', (_label, body) => {
-      expectProblem(
-        () => bookingsService.createBooking(pupilId, body as never),
-        { status: HttpStatus.BAD_REQUEST, code: 'VALIDATION_ERROR' },
-      );
+      expectProblem(() => bookingsService.createBooking(pupilId, body), {
+        status: HttpStatus.BAD_REQUEST,
+        code: 'VALIDATION_ERROR',
+      });
     });
 
     it('rejects an unparseable startsAt with 400 VALIDATION_ERROR', () => {

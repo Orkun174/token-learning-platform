@@ -343,10 +343,11 @@ erDiagram
 |---|---|
 | `UNIQUE (provider, provider_subject)` on `users` | One account per OAuth identity, so the welcome grant cannot be collected twice |
 | `UNIQUE (unique_key)` on `ledger_transactions` | Every logical movement happens at most once (NFR-08). Keys: `welcome:{userId}`, `hold:{bookingId}`, `release:{bookingId}`, `refund:{bookingId}`, `reward:{educatorId}:{yyyy-mm}` |
-| Trigger: the entries of a transaction add up to 0 | Tokens are never created or lost; new tokens come only from the platform wallet (BR-04) |
-| Check in the same transaction: a user wallet's `AVAILABLE` and `HELD` sums stay ≥ 0 | No negative balance (BR-02) |
-| No `UPDATE` or `DELETE` grant on `ledger_entries` and `audit_logs` for the application user | Corrections only with compensating entries (BR-03); the audit log cannot be changed |
+| Trigger checked at commit: a transaction has at least two entries and they add up to 0 | Tokens are never created or lost; new tokens come only from the platform wallet (BR-04) |
+| Trigger checked at commit: a user wallet's `AVAILABLE` and `HELD` sums stay ≥ 0. Writing an entry locks its wallet row | No negative balance (BR-02), also when two requests use the same wallet at once |
+| Trigger that rejects `UPDATE` and `DELETE` on `ledger_transactions`, `ledger_entries` and `audit_logs` | Corrections only with compensating entries (BR-03); the audit log cannot be changed |
 | `UNIQUE (booking_id)` on `disputes` | At most one dispute per booking |
+| Partial unique index: one `PLATFORM` wallet; check: a `USER` wallet always has a user | There is a single source of new tokens (BR-04) |
 | `UNIQUE (booking_id, rater_id)` on `ratings` | One rating per participant per lesson (BR-09) |
 | Partial unique index on `bookings (educator_id, starts_at)` where status is `PENDING`, `CONFIRMED` or `DISPUTED` | Two active bookings cannot take the same slot (`SLOT_UNAVAILABLE`) |
 | `PRIMARY KEY (content_id, user_id)` on `content_views` | Each user is counted once per content item (BR-10) |
@@ -367,6 +368,17 @@ Every token movement is a `ledger_transactions` row with two or more `ledger_ent
 | `ADMIN_CORRECTION` | Any balanced pair of entries, always with an audit log entry |
 
 `tokenBalance` in `GET /wallet/balance` is the sum of the user's `AVAILABLE` entries, and `heldTokens` is the sum of the user's `HELD` entries. `GET /wallet/transactions` lists the user's entries with the type of their transaction. Because the balance is a sum and not a stored number, it cannot drift away from the history (NFR-07).
+
+### 2.3 Where the schema is implemented
+
+The schema is in [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma), and the migrations that create it are in [`backend/prisma/migrations/`](../../backend/prisma/migrations/). Prisma creates the tables, keys and indexes. The check constraints, partial unique indexes and triggers of §2.1 are written by hand at the end of the first migration, because Prisma cannot describe them. The API container applies the migrations with `prisma migrate deploy` before it starts ([deployment.md](deployment.md)).
+
+- Fields with a fixed list of values (`role`, `status`, `level`, `day_of_week` and others) are PostgreSQL enum types.
+- `email` may be empty, because a GitHub account can hide its email address.
+- `ledger_transactions.sequence` keeps the order in which movements were written.
+- `contents`, `content_views` and `reports` are not created yet. Their stories are outside the final scope; a later migration adds them when they are built.
+
+The test `backend/src/database/migrations.spec.ts` applies the migrations to an empty PostgreSQL database (PGlite) and checks each rule of §2.1.
 
 ## 3. Booking state machine
 

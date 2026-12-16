@@ -39,7 +39,7 @@ The diagrams are written in [Mermaid](https://mermaid.js.org/) inside the Markdo
 |---|---|
 | Architecture style | Modular monolith: one API application divided into modules with clear ownership of data |
 | Web Application | React, TypeScript, Vite single-page application |
-| API Application | Node.js 20, NestJS, TypeScript, Prisma ORM |
+| API Application | Node.js 24, NestJS, TypeScript, Prisma ORM |
 | Background jobs | Scheduler Worker: a second process from the same code base |
 | Database | PostgreSQL 16 |
 | API style | API-first REST/JSON, described in `openapi.yaml`; errors as `application/problem+json` |

@@ -30,7 +30,7 @@ flowchart TB
     end
 
     oauth["<b>Google / GitHub OAuth</b><br/>[External]"]
-    video["<b>Video Conferencing API</b><br/>[External]"]
+    video["<b>Jitsi Meet</b><br/>[External, meet.jit.si]"]
     smtp["<b>SMTP provider</b><br/>[External, production]"]
 
     browser -- "HTTPS 443" --> web
@@ -40,7 +40,7 @@ flowchart TB
     db --- pgdata
     api --- uploads
     api -- "HTTPS" --> oauth
-    api -- "HTTPS, or the built-in stub" --> video
+    browser -- "HTTPS, lesson video room" --> video
     api -- "SMTP 1025 in development" --> mail
     worker -- "SMTP 1025 in development" --> mail
     api -. "SMTP 587 TLS in production" .-> smtp
@@ -66,7 +66,7 @@ flowchart TB
 | `db` | `postgres:16-alpine` | 5432, internal only | `pgdata` mounted at `/var/lib/postgresql/data` | Health check `pg_isready` |
 | `mailpit` | `axllent/mailpit` | 8025 (web inbox) on localhost only | None | Only in the `dev` Compose profile |
 
-Only the `web` service publishes ports (`mailpit` publishes its inbox on localhost only, in the `dev` profile). The `internal` network has no route out of the host. `db` is only on this network, so it can neither be reached from outside nor reach the internet (NFR-04, NFR-06). `api` and `worker` also join `edge` because they call Google and GitHub to verify sign-in tokens, the video provider and the SMTP server; they publish no ports, so they still cannot be reached from outside.
+Only the `web` service publishes ports (`mailpit` publishes its inbox on localhost only, in the `dev` profile). The `internal` network has no route out of the host. `db` is only on this network, so it can neither be reached from outside nor reach the internet (NFR-04, NFR-06). `api` and `worker` also join `edge` because they call Google and GitHub to verify sign-in tokens and the SMTP server; they publish no ports, so they still cannot be reached from outside.
 
 ## 3. Configuration
 

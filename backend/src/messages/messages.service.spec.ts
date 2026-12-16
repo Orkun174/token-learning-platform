@@ -19,45 +19,53 @@ describe('MessagesService (US-20 / #129)', () => {
     };
     const bookingsService = {
       getBooking: jest.fn((userId: string, bookingId: string) => {
-        if (bookingId !== 'bkg-1') {
+        if (bookingId !== 'bkg-1')
           throw new ProblemException(
             404,
             'Not Found',
             'NOT_FOUND',
             'Booking not found',
           );
-        }
-        if (userId !== 'pupil-1' && userId !== 'educator-1') {
+        if (userId !== 'pupil-1' && userId !== 'educator-1')
           throw new ProblemException(
             403,
             'Forbidden',
             'FORBIDDEN',
             'Only participants may access booking',
           );
-        }
         return mockBooking;
       }),
     } as unknown as BookingsService;
-    const repo = new InMemoryMessagesRepository();
-    const service = new MessagesService(bookingsService, repo);
-    return { service, bookingsService };
+    return {
+      service: new MessagesService(
+        bookingsService,
+        new InMemoryMessagesRepository(),
+      ),
+    };
   }
-
-  it('stores and lists messages oldest first for participants', () => {
+  it('returns latest messages oldest first, enforces limit 1..100 (default 20), and checks trimmed length', () => {
     const { service } = setup();
-    const first = service.sendMessage('pupil-1', 'bkg-1', {
-      text: '  Hi educator  ',
-    });
-    const second = service.sendMessage('educator-1', 'bkg-1', {
-      text: 'Hello pupil',
-    });
-    expect(first.text).toBe('Hi educator');
-    expect(second.senderId).toBe('educator-1');
-    const messages = service.listMessages('pupil-1', 'bkg-1');
-    expect(messages.map((m) => m.id)).toEqual([first.id, second.id]);
-    expect(service.listMessages('educator-1', 'bkg-1', 1)).toHaveLength(1);
+    for (let i = 1; i <= 25; i += 1)
+      service.sendMessage('pupil-1', 'bkg-1', { text: `Msg ${i}` });
+    const defaulted = service.listMessages('pupil-1', 'bkg-1');
+    expect(defaulted).toHaveLength(20);
+    expect(defaulted[0].text).toBe('Msg 6');
+    expect(defaulted[19].text).toBe('Msg 25');
+    expect(
+      service.listMessages('educator-1', 'bkg-1', 1).map((m) => m.text),
+    ).toEqual(['Msg 25']);
+    expect(
+      service.sendMessage('pupil-1', 'bkg-1', {
+        text: `  ${'a'.repeat(2000)}  `,
+      }).text,
+    ).toHaveLength(2000);
+    expect(() => service.listMessages('pupil-1', 'bkg-1', 0)).toThrow(
+      ProblemException,
+    );
+    expect(() => service.listMessages('pupil-1', 'bkg-1', 101)).toThrow(
+      ProblemException,
+    );
   });
-
   it('rejects non-participants, missing bookings, and invalid payloads', () => {
     const { service } = setup();
     expect(() =>

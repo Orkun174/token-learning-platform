@@ -8,6 +8,9 @@ import {
 import type { Message, NewMessageDto } from './messages.types';
 
 export const MAX_MESSAGE_LENGTH = 2000;
+export const DEFAULT_MESSAGES_LIMIT = 20;
+export const MIN_MESSAGES_LIMIT = 1;
+export const MAX_MESSAGES_LIMIT = 100;
 
 @Injectable()
 export class MessagesService {
@@ -17,7 +20,23 @@ export class MessagesService {
     private readonly messagesRepo: MessagesRepository,
   ) {}
 
-  listMessages(userId: string, bookingId: string, limit?: number): Message[] {
+  listMessages(
+    userId: string,
+    bookingId: string,
+    limit: number = DEFAULT_MESSAGES_LIMIT,
+  ): Message[] {
+    if (
+      !Number.isInteger(limit) ||
+      limit < MIN_MESSAGES_LIMIT ||
+      limit > MAX_MESSAGES_LIMIT
+    ) {
+      throw new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid request',
+        'VALIDATION_ERROR',
+        `limit must be an integer between ${MIN_MESSAGES_LIMIT} and ${MAX_MESSAGES_LIMIT}`,
+      );
+    }
     const booking = this.bookingsService.getBooking(userId, bookingId);
     return this.messagesRepo.listByBookingId(booking.id, limit);
   }
@@ -36,7 +55,7 @@ export class MessagesService {
       );
     }
     const { text } = body;
-    if (typeof text !== 'string' || text.trim().length === 0) {
+    if (typeof text !== 'string') {
       throw new ProblemException(
         HttpStatus.BAD_REQUEST,
         'Invalid request',
@@ -44,7 +63,16 @@ export class MessagesService {
         'text must be a non-empty string',
       );
     }
-    if (text.length > MAX_MESSAGE_LENGTH) {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) {
+      throw new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid request',
+        'VALIDATION_ERROR',
+        'text must be a non-empty string',
+      );
+    }
+    if (trimmed.length > MAX_MESSAGE_LENGTH) {
       throw new ProblemException(
         HttpStatus.BAD_REQUEST,
         'Invalid request',
@@ -56,7 +84,7 @@ export class MessagesService {
     return this.messagesRepo.save({
       bookingId: booking.id,
       senderId,
-      text: text.trim(),
+      text: trimmed,
       createdAt: new Date().toISOString(),
     });
   }

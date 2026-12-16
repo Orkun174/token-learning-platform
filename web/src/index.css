@@ -112,9 +112,29 @@ button, input, select, textarea { font: inherit; }
 .status-disputed { background: var(--warning-bg); color: var(--warning-text); }
 .status-completed { background: var(--brand-orange-soft); color: var(--brand-orange); }
 
-body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.055; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27140%27 height=%27140%27 viewBox=%270 0 140 140%27%3E%3Cg fill=%27none%27 stroke=%27%231B264F%27 stroke-width=%271.2%27%3E%3Cpath d=%27M24 44 C14 26, 34 10, 52 20 C44 36, 34 42, 24 44 Z%27 fill=%27%2315803D%27 fill-opacity=%270.22%27/%3E%3Cpath d=%27M24 44 Q36 31 48 22%27/%3E%3Cpath d=%27M96 98 C84 82, 102 64, 120 74 C112 90, 104 96, 96 98 Z%27 fill=%27%23F36814%27 fill-opacity=%270.20%27/%3E%3Cpath d=%27M96 98 Q107 85 117 76%27/%3E%3Cpath d=%27M82 28 C76 18, 88 10, 96 16 C92 24, 87 27, 82 28 Z%27/%3E%3Cpath d=%27M36 112 C28 102, 42 92, 50 100 C46 108, 41 111, 36 112 Z%27/%3E%3C/g%3E%3C/svg%3E"); background-size: 140px 140px; }
+
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url('/leaves-bg.jpg');
+  background-size: 420px 420px;
+  background-repeat: repeat;
+  opacity: 0.42;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(247, 245, 240, 0.52) 0%, rgba(247, 245, 240, 0.68) 100%);
+}
 .app-shell { position: relative; z-index: 1; }
-.card, .signin-card, .workspace-panel { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(4px); border-color: var(--border-color); box-shadow: 0 6px 20px rgba(27, 38, 79, 0.06); }
+.card, .signin-card, .workspace-panel { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px); border-color: var(--border-color); box-shadow: 0 8px 24px rgba(27, 38, 79, 0.08); }
 .lesson-card, .booking-card, .stat-card { background: var(--bg-surface); transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
 .lesson-card:hover, .booking-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
 .stat-card { border-top: 3px solid var(--brand-orange); }

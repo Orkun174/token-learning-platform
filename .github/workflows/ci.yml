@@ -145,6 +145,11 @@ jobs:
   docker:
     name: Docker – compose build and smoke test
     runs-on: ubuntu-latest
+    env:
+      # Port 443 is sometimes already in use on the GitHub runner, so the job
+      # publishes other host ports. The defaults in .env.example stay 80 and 443.
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -164,12 +169,12 @@ jobs:
       - name: Smoke test through Nginx
         run: |
           set -e
-          # Port 80 redirects to HTTPS.
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
+          # HTTP redirects to HTTPS.
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")" = "301"
           # The web application is served.
-          curl -fsSk https://localhost/ | grep -q '<div id="root">'
+          curl -fsSk "https://localhost:$HTTPS_PORT/" | grep -q '<div id="root">'
           # The API answers through the reverse proxy.
-          curl -fsSk https://localhost/api/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsSk "https://localhost:$HTTPS_PORT/api/health" | tee /dev/stderr | grep -q '"status":"ok"'
           # The worker is running.
           test "$(docker compose ps worker --format '{{.State}}')" = "running"
           # The API can call out, as sign-in checks tokens with Google and GitHub.

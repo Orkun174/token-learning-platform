@@ -102,7 +102,7 @@ sequenceDiagram
         B->>D: Insert audit log entry
         B->>D: COMMIT
         B->>M: Create meeting link
-        M-->>B: Link (or a stub link if the video API fails)
+        M-->>B: Random Jitsi room link, no external call
         B->>D: Save meetingLink
         B->>N: Booking confirmed
         N-->>P: Confirmation email
@@ -132,7 +132,7 @@ sequenceDiagram
 
 - The price is read from the lesson on the server; the request contains no price (BR-01).
 - The balance is checked again inside the confirm transaction, because it may have changed since the request. If it is now too low, the transaction is rolled back and 409 `INSUFFICIENT_TOKENS` is returned.
-- The meeting link and the emails are created **after** `COMMIT`. If the video API or the email service fails, the booking stays `CONFIRMED`; the failure is logged and retried (BR-11).
+- The meeting link is a random Jitsi Meet room name made inside the API, so confirming never waits for the video service. The emails are sent **after** `COMMIT`; if the email service fails, the booking stays `CONFIRMED` and the failure is logged and retried (BR-11).
 - `FOR UPDATE SKIP LOCKED` lets the job skip a booking that a dispute request is changing at the same moment. The job picks it up on the next run, and then it is no longer `CONFIRMED` (BR-13).
 
 ## 3. Dispute and administrator resolution (US-13, US-14)

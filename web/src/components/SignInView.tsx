@@ -5,9 +5,12 @@ import type { AuthSession, OAuthProvider } from "../types/api"
 interface SignInViewProps {
   onAuthenticated: (session: AuthSession) => void
   fetchImpl?: typeof fetch
+  stubMode?: boolean
 }
 
-export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
+const isStubAuthEnabled = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
+
+export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEnabled }: SignInViewProps) {
   const [provider, setProvider] = useState<OAuthProvider>("google")
   const [token, setToken] = useState("oauth2_demo_token")
   const [submitting, setSubmitting] = useState(false)
@@ -75,7 +78,8 @@ export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
         />
       </form>
 
-      <div className="oauth-actions" aria-label="Quick demo sign-in">
+      {stubMode ? (
+        <div className="oauth-actions" aria-label="Quick demo sign-in">
         <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submitLogin("github", "demo-pupil")}>
           Demo Pupil
         </button>
@@ -83,6 +87,8 @@ export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
           Demo Educator
         </button>
       </div>
+      ) : null}`
+
 
       {error ? (
         <p className="error-banner" role="alert">

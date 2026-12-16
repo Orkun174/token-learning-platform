@@ -55,7 +55,7 @@ The system is a new, self-contained web application with a server-side API. It d
 | External system | Used for |
 |---|---|
 | Google / GitHub OAuth | User sign-in |
-| Video conferencing API (Zoom / Google Meet) | Meeting links |
+| Video conferencing service (Jitsi Meet) | Lesson video rooms opened from the meeting link |
 | Email service | Booking confirmations and reminders |
 
 ### 2.2 Actors
@@ -149,7 +149,7 @@ Priority follows the backlog order (1 = highest). Each requirement lists its use
 
 | ID | Requirement | Story | API operation |
 |---|---|---|---|
-| FR-22 | The system shall create a meeting link through the video API (or the documented stub) after a booking is confirmed and show it only to the two participants. | US-15 | `GET /bookings/{bookingId}` |
+| FR-22 | The system shall create a meeting link to a Jitsi Meet room with a random name (or the documented stub) after a booking is confirmed and show it only to the two participants. | US-15 | `GET /bookings/{bookingId}` |
 | FR-23 | The system shall send an email when a booking is confirmed and a reminder before the lesson starts. A failed email shall not change the booking status (BR-11). | US-16 | No endpoint: the server sends the emails after `confirmBooking` and before the lesson starts |
 
 ### 3.6 E6 – Ratings
@@ -206,7 +206,7 @@ Priority follows the backlog order (1 = highest). Each requirement lists its use
 
 ### UC-03 Find, book and take a lesson (core flow)
 
-**Actors:** Pupil, Educator, System, video API.
+**Actors:** Pupil, Educator, System, Jitsi Meet.
 
 1. The pupil searches listings (FR-13, FR-14).
 2. The pupil requests a slot; the cost is taken from the listing (FR-15, FR-16).

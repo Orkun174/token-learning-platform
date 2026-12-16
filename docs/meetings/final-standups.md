@@ -7,7 +7,7 @@
 
 ### Member Updates
 
-- **Yusuf Enes Perçi (`@YusufEnes25`):** Done: final planning, stand-ups, retrospective template (`docs/meetings/`) and RACI alignment (`Part of #212`, target Dec 25, 2026). Next: hold final retrospective after the meeting and record it in `docs/meetings/final-retrospective.md`. Blockers: None.
+- **Yusuf Enes Perçi (`@YusufEnes25`):** Done: final planning, stand-ups, retrospective template (`docs/meetings/`) and RACI alignment (`Part of #212`, target Dec 25, 2026). Next: hold final retrospective after the meeting, record it in `docs/meetings/final-retrospective.md`, and track pending items #214 and #220. Blockers: None.
 - **Orkun Aydın Alper (`@Orkun174`):** Done: CI/CD, board setup, and `develop` integration. Next: verify final CI and release readiness ahead of Dec 25, 2026. Blockers: None.
 - **Azat Onur Yücesoy (`@ycesonur`):** Done: final scope in `docs/product-backlog.md`. Next: verify final acceptance criteria. Blockers: None.
 - **Arda Eyce (`@exaltedo2`):** Done: architecture, OpenAPI, and backend/worker alignment. Next: complete final technical reviews. Blockers: None.

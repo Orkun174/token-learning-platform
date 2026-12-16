@@ -182,6 +182,25 @@ jobs:
           echo "### Docker smoke test passed" >> "$GITHUB_STEP_SUMMARY"
           docker compose ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Database migrations (#215)
+        run: |
+          set -e
+          sql() { docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -tA' <<< "$1"; }
+          applied="SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL;"
+          expected="$(ls -d backend/prisma/migrations/*/ | wc -l)"
+          # The api container applied every migration on the first start.
+          test "$(sql "$applied")" = "$expected"
+          test "$(sql "SELECT to_regclass('ledger_entries') IS NOT NULL;")" = "t"
+          # A row survives a restart, and the second start applies nothing again.
+          sql "INSERT INTO users (id, provider, provider_subject) VALUES ('ci-restart', 'github', 'ci-restart');"
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 120 api
+          test "$(sql "SELECT count(*) FROM users WHERE id = 'ci-restart';")" = "1"
+          test "$(sql "$applied")" = "$expected"
+          docker compose logs api | grep -q "No pending migrations to apply"
+          sql "DELETE FROM users WHERE id = 'ci-restart';"
+          echo "### Database migrations applied on start-up ($expected), none repeated after a restart" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Backup, restore and crash recovery (#171)
         run: |
           scripts/recovery-check.sh

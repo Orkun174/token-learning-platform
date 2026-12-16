@@ -114,6 +114,12 @@ button, input, select, textarea { font: inherit; }
 
 
 
+
+
+
+
+
+
 body::before {
   content: '';
   position: fixed;
@@ -121,9 +127,9 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background-image: url('/leaves-bg.jpg');
-  background-size: 420px 420px;
+  background-size: 760px 760px;
   background-repeat: repeat;
-  opacity: 0.42;
+  opacity: 0.72;
 }
 body::after {
   content: '';
@@ -131,10 +137,33 @@ body::after {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background: linear-gradient(180deg, rgba(247, 245, 240, 0.52) 0%, rgba(247, 245, 240, 0.68) 100%);
+  background: rgba(247, 245, 240, 0.24);
 }
 .app-shell { position: relative; z-index: 1; }
 .card, .signin-card, .workspace-panel { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px); border-color: var(--border-color); box-shadow: 0 8px 24px rgba(27, 38, 79, 0.08); }
 .lesson-card, .booking-card, .stat-card { background: var(--bg-surface); transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
 .lesson-card:hover, .booking-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
 .stat-card { border-top: 3px solid var(--brand-orange); }
+
+/* Leaf-shaped top-left navigation buttons (#237) */
+.topnav .nav-btn:not(.signout-btn) {
+  border-radius: 18px 4px 18px 4px;
+  padding: 0.48rem 0.95rem;
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.topnav .nav-btn:not(.signout-btn):nth-child(even) {
+  border-radius: 4px 18px 4px 18px;
+}
+.topnav .nav-btn:not(.signout-btn):hover {
+  transform: translateY(-1px);
+  background: var(--brand-orange-soft);
+  border-color: var(--brand-orange);
+}
+.topnav .nav-btn.active:not(.signout-btn) {
+  background: var(--brand-navy);
+  color: #FFFFFF;
+  border-color: var(--brand-navy);
+  box-shadow: 0 4px 12px rgba(27, 38, 79, 0.18);
+}

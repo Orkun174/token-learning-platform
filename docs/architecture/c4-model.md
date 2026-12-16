@@ -22,14 +22,15 @@ flowchart TB
     platform["<b>Token-Based Peer-to-Peer Learning Platform</b><br/>[Software System]<br/>Lesson marketplace with a token wallet,<br/>escrow ledger, bookings, disputes and ratings"]
 
     oauth["<b>Google / GitHub OAuth</b><br/>[External System]<br/>Verifies user identity"]
-    video["<b>Video Conferencing API</b><br/>[External System]<br/>Zoom or Google Meet; creates meeting links"]
+    video["<b>Jitsi Meet</b><br/>[External System]<br/>meet.jit.si; hosts the video room of a lesson"]
     email["<b>Email Service</b><br/>[External System]<br/>SMTP provider; delivers confirmations and reminders"]
 
     pupil -- "Searches, books, disputes, rates<br/>[HTTPS]" --> platform
     educator -- "Publishes lessons and content, confirms<br/>[HTTPS]" --> platform
     admin -- "Resolves disputes, reads logs<br/>[HTTPS]" --> platform
     platform -- "Verifies provider tokens<br/>[HTTPS, OAuth 2.0]" --> oauth
-    platform -- "Creates meeting links<br/>[HTTPS, REST]" --> video
+    pupil -- "Joins the lesson room<br/>[HTTPS, browser]" --> video
+    educator -- "Joins the lesson room<br/>[HTTPS, browser]" --> video
     platform -- "Sends emails<br/>[SMTP over TLS]" --> email
     email -. "Delivers emails" .-> pupil
     email -. "Delivers emails" .-> educator
@@ -48,10 +49,10 @@ flowchart TB
 | Educator | Publishes listings and free content, confirms bookings | Web browser over HTTPS |
 | Administrator | Resolves disputes, reviews reports and the audit log | Web browser over HTTPS, `ADMIN` role required |
 | Google / GitHub OAuth | Proves the user's identity; the platform stores no passwords | The platform verifies the provider token on sign-in |
-| Video Conferencing API | Creates a meeting link for a confirmed booking | Called after confirmation; a stub is used if it is unavailable |
+| Jitsi Meet | Hosts the video room of a confirmed lesson | Not called by the platform: the API makes a random room link itself, with no account or key, and the two participants open it in the browser (ADR-06) |
 | Email Service | Delivers booking confirmations and reminders | Called after confirmation and before the lesson; failures never change a booking (BR-11) |
 
-**System boundary:** the platform owns users, profiles, lessons, bookings, the token ledger, disputes, ratings, messages, content, reports, and the audit log. It does not own identities (OAuth), video meetings, or email delivery; it only calls those services.
+**System boundary:** the platform owns users, profiles, lessons, bookings, the token ledger, disputes, ratings, messages, content, reports, and the audit log. It does not own identities (OAuth), video meetings, or email delivery: it calls the OAuth and email services and only links to Jitsi Meet rooms.
 
 ## 2. Level 2 – Containers
 
@@ -64,14 +65,14 @@ flowchart TB
     subgraph platform ["Token-Based Peer-to-Peer Learning Platform"]
         proxy["<b>Web Server</b><br/>[Container: Nginx]<br/>Terminates TLS, serves the web app,<br/>forwards /api requests"]
         spa["<b>Web Application</b><br/>[Container: React, TypeScript, Vite]<br/>Single-page app that runs in the browser"]
-        api["<b>API Application</b><br/>[Container: Node.js 20, NestJS, TypeScript]<br/>Implements openapi.yaml; business rules,<br/>escrow and ledger transactions"]
-        worker["<b>Scheduler Worker</b><br/>[Container: Node.js 20, NestJS]<br/>Lesson completion, reminders,<br/>monthly content rewards"]
+        api["<b>API Application</b><br/>[Container: Node.js 24, NestJS, TypeScript]<br/>Implements openapi.yaml; business rules,<br/>escrow and ledger transactions"]
+        worker["<b>Scheduler Worker</b><br/>[Container: Node.js 24, NestJS]<br/>Lesson completion, reminders,<br/>monthly content rewards"]
         db[("<b>Database</b><br/>[Container: PostgreSQL 16]<br/>Users, lessons, bookings,<br/>ledger, audit log")]
         files[("<b>File Storage</b><br/>[Container: Docker volume, data only]<br/>Uploaded content files")]
     end
 
     oauth["<b>Google / GitHub OAuth</b><br/>[External System]"]
-    video["<b>Video Conferencing API</b><br/>[External System]"]
+    video["<b>Jitsi Meet</b><br/>[External System]"]
     email["<b>Email Service</b><br/>[External System]"]
 
     user -- "Uses<br/>[HTTPS]" --> proxy
@@ -82,7 +83,7 @@ flowchart TB
     api -- "Stores and reads files<br/>[File system]" --> files
     worker -- "Reads and writes<br/>[SQL, Prisma, TCP 5432]" --> db
     api -- "Verifies provider tokens<br/>[HTTPS]" --> oauth
-    api -- "Creates meeting links<br/>[HTTPS]" --> video
+    user -- "Joins lesson rooms from the link<br/>[HTTPS]" --> video
     api -- "Sends confirmations<br/>[SMTP over TLS]" --> email
     worker -- "Sends reminders<br/>[SMTP over TLS]" --> email
 
@@ -100,8 +101,8 @@ flowchart TB
 |---|---|---|---|
 | Web Server | Nginx | Terminates HTTPS, serves the built web app, forwards `/api/*` to the API | HTTPS 443 for users; HTTP to the API inside the Docker network |
 | Web Application | React, TypeScript, Vite | Screens from the Figma prototype ([docs/ux](../ux/README.md)); keeps the access token in memory | Calls the REST API described by [openapi.yaml](../../openapi.yaml) |
-| API Application | Node.js 20, NestJS, TypeScript, Prisma | Implements every operation of `openapi.yaml`; validates input; runs escrow and ledger changes in database transactions | REST/JSON under `/api`, Bearer JWT, errors as `application/problem+json` |
-| Scheduler Worker | Node.js 20, NestJS (same code base, no HTTP port) | Completes lessons after the dispute deadline (US-12), sends lesson reminders (US-16), pays monthly content rewards (US-19) | No public interface; uses the same services and database as the API |
+| API Application | Node.js 24, NestJS, TypeScript, Prisma | Implements every operation of `openapi.yaml`; validates input; runs escrow and ledger changes in database transactions | REST/JSON under `/api`, Bearer JWT, errors as `application/problem+json` |
+| Scheduler Worker | Node.js 24, NestJS (same code base, no HTTP port) | Completes lessons after the dispute deadline (US-12), sends lesson reminders (US-16), pays monthly content rewards (US-19) | No public interface; uses the same services and database as the API |
 | Database | PostgreSQL 16 | Single source of truth; balances are derived from ledger entries | SQL over TCP 5432, reachable only inside the Docker network |
 | File Storage | Docker volume | Content files uploaded by educators (PDF, PNG, JPEG, MP4) | Mounted into the API container |
 
@@ -127,13 +128,12 @@ flowchart TB
         ledger["<b>Wallet and Ledger</b><br/>[Component]<br/>Only writer of ledger entries,<br/>derived balances"]
         audit["<b>Audit Log</b><br/>[Component]<br/>Append-only record of<br/>ledger and admin actions"]
         notify["<b>Notifications</b><br/>[Component]<br/>Email adapter + stub"]
-        meetings["<b>Meetings</b><br/>[Component]<br/>Video API adapter + stub"]
+        meetings["<b>Meetings</b><br/>[Component]<br/>Random Jitsi room link + stub"]
     end
 
     db[("<b>Database</b><br/>[PostgreSQL]")]
     files[("<b>File Storage</b>")]
     oauth["<b>Google / GitHub OAuth</b><br/>[External]"]
-    video["<b>Video Conferencing API</b><br/>[External]"]
     email["<b>Email Service</b><br/>[External]"]
 
     spa -- "REST/JSON" --> auth
@@ -166,7 +166,6 @@ flowchart TB
     worker -- "monthly reward job" --> content
     content -- "CONTENT_REWARD" --> ledger
     worker -- "reminders" --> notify
-    meetings -- "HTTPS" --> video
     notify -- "SMTP" --> email
     api -- "Prisma, SQL" --> db
 
@@ -175,7 +174,7 @@ flowchart TB
     classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
     class auth,users,lessons,bookings,disputes,ratings,messages,content,admin,ledger,audit,notify,meetings component
     class spa,worker,db,files container
-    class oauth,video,email external
+    class oauth,email external
 ```
 
 ### 3.1 Component responsibilities and interfaces
@@ -196,7 +195,7 @@ The operation IDs are the `operationId` values in [openapi.yaml](../../openapi.y
 | Wallet and Ledger | The only component that writes ledger entries; derives `tokenBalance` and `heldTokens`; rejects movements that would make a balance negative; prevents duplicate entries | `getWalletBalance`, `listWalletTransactions` | Audit Log | US-03, US-04, US-05, US-19 |
 | Audit Log | Append-only record of every ledger movement and administrator action | Internal only | – | US-14, US-21 |
 | Notifications | Sends confirmation and reminder emails through an adapter; a failed email is logged and retried, never rolled back into the booking | Internal only | Email service or stub | US-16 |
-| Meetings | Creates meeting links through an adapter for Zoom or Google Meet, or a stub | Internal only | Video API or stub | US-15 |
+| Meetings | Makes a meeting link with a random room name: a Jitsi Meet room (`VIDEO_PROVIDER=jitsi`) or a stub link that does not open. No external call, so confirming never waits for the video service | Internal only | – | US-15 |
 
 ### 3.2 Scheduler worker jobs
 
@@ -214,7 +213,7 @@ The worker has no HTTP interface. It runs three jobs that call the same services
 |---|---|---|
 | Pupil, Educator, Administrator | Web Application through the Web Server | All components with a provided interface |
 | Google / GitHub OAuth | API Application | Auth |
-| Video Conferencing API | API Application | Meetings |
+| Jitsi Meet | Opened by the users in the browser | Meetings makes the room link |
 | Email Service | API Application, Scheduler Worker | Notifications |
 | – | Database | Every component through its own tables |
 | – | File Storage | Content |

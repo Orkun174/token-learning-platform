@@ -41,7 +41,7 @@ The responsibilities below are owned by our system. Services that are only used 
 | Price guidance | Educators set the token price of their lessons. The system suggests a price based on the average price of similar lessons (same subject and level), keeps prices within ±50% of that average, and shows both the educator and the pupil whether a price is below, around, or above it. |
 | Educator matching | Connect pupils with educators using rule-based filtering on subject, available time slots, educator rating, and the pupil's token balance. No machine-learning model is used. |
 | Lesson booking and scheduling | Manage availability slots and one-to-one lesson requests, and prevent overlapping bookings. Users cannot book their own lessons. Booking status: pending, confirmed, completed, cancelled, no-show, disputed. A lesson is marked completed automatically 24 hours after its end time unless the pupil opens a dispute, which an administrator resolves. |
-| Live session links | Request a meeting link from an external video conferencing service and share it only with the booked participants. The platform does not implement video streaming itself. |
+| Live session links | Create a link to a room on an external video conferencing service (Jitsi Meet) and share it only with the booked participants. The platform does not implement video streaming itself. |
 | Ratings and user score | Let pupils and educators rate each other once per completed lesson and maintain a user score that reflects satisfaction. |
 | Content sharing and rewards | Let educators publish short lessons and documents on their profile. Content is free for learners. The platform rewards the educator with a small, capped number of tokens based on how many unique users use the content (for example, 1 token per 10 unique users, up to 20 tokens per month); only users who have completed at least one lesson are counted. |
 | Messaging | Provide basic, booking-related text messages between a pupil and an educator, for example to agree on lesson details. Real-time chat is not part of the first release: it needs continuous moderation, adds real-time infrastructure, and increases the risk of abuse between strangers. It can be added in a later release. |
@@ -63,7 +63,7 @@ Each relationship is reviewed for the information exchanged, its direction, its 
 | Pupils / Educators | In: booking requests, content, ratings, messages. Out: balance and history, matches, lesson links. | Core use of the platform | All input is untrusted and validated on the server; every request must carry a valid access token. |
 | Platform Administrators | In: moderation and dispute decisions. Out: audit logs, transactions, reports. | Governance of the token economy | Administrative actions require an administrator role and are themselves logged. |
 | Authentication Provider (Google / GitHub OAuth) | Out: login request. In: verified identity, email, profile data. | User sign-in | Only provider tokens verified on the server are accepted; the platform never stores passwords. |
-| Video Conferencing API (Zoom / Google Meet) | Out: create-meeting request. In: meeting link. | Live lessons | An outage only affects the link, never the booking or the token ledger. |
+| Video Conferencing Service (Jitsi Meet) | Out: nothing; the platform makes a random room link itself. The participants open the room in the browser. | Live lessons | An outage only affects the video room, never the booking or the token ledger. |
 | Notification Service (Email) | Out: confirmations and reminders. In: delivery status and errors. | Keeping users informed | Delivery is best-effort; a failed message never changes booking state. |
 | Payment Gateway (Stripe), optional | Out: token purchase request. In: payment result via webhook. | Buying tokens with money (deferred) | Tokens are credited only after a verified, signed payment result. |
 
@@ -78,7 +78,7 @@ Each relationship is reviewed for the information exchanged, its direction, its 
 - Rule-based educator search and matching.
 - One-to-one lesson requests, booking, and calendar scheduling, with tokens held in escrow until the lesson is completed.
 - Lesson completion and dispute handling (automatic completion after 24 hours unless disputed).
-- Lesson meeting links generated through an external video conferencing API.
+- Lesson meeting links to rooms on an external video conferencing service (Jitsi Meet).
 - Review, rating, and user score system.
 - Tools for creating and sharing free content (short lessons and documents), with capped token rewards based on usage.
 - Basic booking-related text messaging between pupils and educators.

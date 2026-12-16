@@ -101,3 +101,13 @@ button, input, select, textarea { font: inherit; }
 .amount-credit { color: var(--success-text); font-weight: 700; }
 .amount-debit { color: var(--danger-text); font-weight: 700; }
 @media (max-width: 640px) { .topbar { padding: var(--space-3) var(--space-4); } .app-main { margin: var(--space-4) auto; padding: 0 var(--space-3); } .card, .signin-card, .workspace-panel { padding: var(--space-4); } }
+
+.price-tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: var(--radius-pill); }
+.price-below_average { background: var(--success-bg); color: var(--success-text); }
+.price-around_average { background: var(--brand-stone); color: var(--brand-navy); }
+.price-above_average { background: var(--warning-bg); color: var(--warning-text); }
+.status-badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: var(--radius-pill); background: var(--brand-stone-light); color: var(--brand-navy); }
+.status-confirmed { background: var(--success-bg); color: var(--success-text); }
+.status-cancelled { background: var(--danger-bg); color: var(--danger-text); }
+.status-disputed { background: var(--warning-bg); color: var(--warning-text); }
+.status-completed { background: var(--brand-orange-soft); color: var(--brand-orange); }

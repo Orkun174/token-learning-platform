@@ -56,7 +56,7 @@ export function LessonSearchView({ session, onSelectLesson, onCreateNew, onUnaut
               <div className="lesson-card-top"><span className="badge">{lesson.level}</span><span className="price-pill">{lesson.price} tokens</span></div>
               <h3>{lesson.subject}</h3>
               <p className="muted">{lesson.durationMinutes} min · Educator {lesson.educatorId}{lesson.educatorRating != null ? ` · ★ ${lesson.educatorRating.toFixed(1)}` : ""}</p>
-              <p className="muted">{PRICE_LABELS[lesson.priceIndicator]} (suggested: {lesson.suggestedPrice} tokens)</p>
+              <p className="muted"><span className={`price-tag price-${lesson.priceIndicator.toLowerCase()}`}>{PRICE_LABELS[lesson.priceIndicator]}</span> (suggested: {lesson.suggestedPrice} tokens)</p>
               {lesson.description ? <p>{lesson.description}</p> : null}
               <button type="button" className="btn-primary" onClick={() => onSelectLesson(lesson)}>View &amp; Book</button>
             </article>

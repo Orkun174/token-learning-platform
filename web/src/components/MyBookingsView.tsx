@@ -98,7 +98,7 @@ export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooki
             const isPupil = b.pupilId === session.userId
             return (
               <article key={b.id} className="booking-card">
-                <div className="lesson-card-top"><strong>Booking {b.id}</strong><span className="badge">{b.status}</span></div>
+                <div className="lesson-card-top"><strong>Booking {b.id}</strong><span className={`status-badge status-${b.status.toLowerCase()}`}>{b.status}</span></div>
                 <p className="muted">Lesson {b.lessonId} · {b.tokenCost} tokens · {new Date(b.startsAt).toLocaleString()}</p>
                 {b.status === "CONFIRMED" && b.meetingLink ? (
                   <p><a href={b.meetingLink} target="_blank" rel="noreferrer" className="btn-primary">Join lesson</a></p>

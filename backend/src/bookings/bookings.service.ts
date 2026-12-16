@@ -11,7 +11,16 @@ const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
   'DISPUTED',
 ]);
 
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const TWENTY_FOUR_HOURS_MS = 24 * ONE_HOUR_MS;
+
+/**
+ * BR-08: a pupil can open a dispute until `disputeDeadline`, which is the
+ * lesson end plus DISPUTE_WINDOW_HOURS. After it, the US-12 job pays the
+ * educator. The default is 24 hours; a shorter window (for example `0.1`,
+ * six minutes) makes the payment visible in a live demo.
+ */
+export const DEFAULT_DISPUTE_WINDOW_HOURS = 24;
 
 /**
  * BR-12: repeated lessons between the same pupil and educator are limited so
@@ -34,6 +43,18 @@ function positiveIntFromEnv(name: string, fallback: number): number {
   return value;
 }
 
+function nonNegativeNumberFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`${name} must be a number of 0 or more, got "${raw}"`);
+  }
+  return value;
+}
+
 @Injectable()
 export class BookingsService {
   private readonly bookingsById = new Map<string, Booking>();
@@ -48,6 +69,13 @@ export class BookingsService {
       'REPEAT_LESSON_WINDOW_DAYS',
       DEFAULT_REPEAT_LESSON_WINDOW_DAYS,
     ) * TWENTY_FOUR_HOURS_MS;
+  private readonly disputeWindowHours = nonNegativeNumberFromEnv(
+    'DISPUTE_WINDOW_HOURS',
+    DEFAULT_DISPUTE_WINDOW_HOURS,
+  );
+  private readonly disputeWindowMs = Math.round(
+    this.disputeWindowHours * ONE_HOUR_MS,
+  );
   private readonly createMeetingLink = meetingLinkProviderFromEnv();
 
   constructor(
@@ -157,6 +185,33 @@ export class BookingsService {
 
     this.bookingsById.set(booking.id, booking);
     return { ...booking };
+  }
+
+  /**
+   * Lists bookings where the signed-in user is either the pupil or the educator,
+   * optionally filtered by status, ordered by start time descending (#216).
+   */
+  listBookings(userId: string, status?: BookingStatus): Booking[] {
+    const matches: Booking[] = [];
+    for (const booking of this.bookingsById.values()) {
+      if (booking.pupilId !== userId && booking.educatorId !== userId) {
+        continue;
+      }
+      if (status !== undefined && booking.status !== status) {
+        continue;
+      }
+      matches.push({ ...booking });
+    }
+
+    matches.sort((a, b) => {
+      const startDiff = Date.parse(b.startsAt) - Date.parse(a.startsAt);
+      if (startDiff !== 0) {
+        return startDiff;
+      }
+      return b.id.localeCompare(a.id);
+    });
+
+    return matches;
   }
 
   getBooking(userId: string, bookingId: string): Booking {
@@ -297,7 +352,7 @@ export class BookingsService {
       );
 
       const disputeDeadline = new Date(
-        Date.parse(booking.endsAt) + TWENTY_FOUR_HOURS_MS,
+        Date.parse(booking.endsAt) + this.disputeWindowMs,
       ).toISOString();
 
       const confirmed: Booking = {
@@ -308,6 +363,91 @@ export class BookingsService {
       };
       this.bookingsById.set(booking.id, confirmed);
       return { ...confirmed };
+    });
+  }
+
+  /**
+   * US-13 (T-23, T-24, BR-08, BR-13): Transitions a CONFIRMED booking to DISPUTED
+   * when requested by its pupil at or before `disputeDeadline`. Runs under the same
+   * per-booking lock as `completeDueBookings`, so a dispute and automatic completion
+   * can never both succeed; tokens remain held until an administrator resolves it.
+   */
+  markDisputed(
+    pupilId: string,
+    bookingId: string,
+    now: Date = new Date(),
+  ): Promise<Booking> {
+    return this.withBookingLock(bookingId, () => {
+      const booking = this.bookingsById.get(bookingId);
+      if (!booking) {
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          `Booking ${bookingId} was not found`,
+        );
+      }
+
+      if (booking.pupilId !== pupilId) {
+        throw new ProblemException(
+          HttpStatus.FORBIDDEN,
+          'Forbidden',
+          'FORBIDDEN',
+          'Only the pupil of this booking can open a dispute',
+        );
+      }
+
+      if (booking.status === 'DISPUTED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute already exists',
+          'DISPUTE_ALREADY_EXISTS',
+          'A dispute has already been opened for this booking',
+        );
+      }
+
+      if (booking.status === 'COMPLETED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute window closed',
+          'DISPUTE_WINDOW_CLOSED',
+          'The lesson has already been completed',
+        );
+      }
+
+      if (booking.status !== 'CONFIRMED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          `Cannot open a dispute for booking in status ${booking.status}`,
+        );
+      }
+
+      if (now.getTime() < Date.parse(booking.startsAt)) {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          'Cannot open a dispute before the lesson has started',
+        );
+      }
+
+      if (
+        booking.disputeDeadline === null ||
+        now.getTime() > Date.parse(booking.disputeDeadline)
+      ) {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute window closed',
+          'DISPUTE_WINDOW_CLOSED',
+          `The ${this.disputeWindowHours}-hour dispute window has closed`,
+        );
+      }
+
+      const disputed: Booking = { ...booking, status: 'DISPUTED' };
+      this.bookingsById.set(booking.id, disputed);
+      return { ...disputed };
     });
   }
 

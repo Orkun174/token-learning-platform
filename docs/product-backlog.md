@@ -156,7 +156,7 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 
 | Story | Issue | Owner | Final status |
 | --- | --- | --- | --- |
-| US-01 | #110 | Arda | Implemented |
+| US-01 | #110 | Arda | Implemented; the web sign-in is part of #218 |
 | US-03 | #112 | Alperen | Implemented |
 | US-04 | #111 | Alperen | Implemented |
 | US-05 | #123 | Alperen | Implemented |

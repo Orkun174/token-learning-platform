@@ -11,7 +11,16 @@ const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
   'DISPUTED',
 ]);
 
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const TWENTY_FOUR_HOURS_MS = 24 * ONE_HOUR_MS;
+
+/**
+ * BR-08: a pupil can open a dispute until `disputeDeadline`, which is the
+ * lesson end plus DISPUTE_WINDOW_HOURS. After it, the US-12 job pays the
+ * educator. The default is 24 hours; a shorter window (for example `0.1`,
+ * six minutes) makes the payment visible in a live demo.
+ */
+export const DEFAULT_DISPUTE_WINDOW_HOURS = 24;
 
 /**
  * BR-12: repeated lessons between the same pupil and educator are limited so
@@ -34,6 +43,18 @@ function positiveIntFromEnv(name: string, fallback: number): number {
   return value;
 }
 
+function nonNegativeNumberFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`${name} must be a number of 0 or more, got "${raw}"`);
+  }
+  return value;
+}
+
 @Injectable()
 export class BookingsService {
   private readonly bookingsById = new Map<string, Booking>();
@@ -48,6 +69,13 @@ export class BookingsService {
       'REPEAT_LESSON_WINDOW_DAYS',
       DEFAULT_REPEAT_LESSON_WINDOW_DAYS,
     ) * TWENTY_FOUR_HOURS_MS;
+  private readonly disputeWindowHours = nonNegativeNumberFromEnv(
+    'DISPUTE_WINDOW_HOURS',
+    DEFAULT_DISPUTE_WINDOW_HOURS,
+  );
+  private readonly disputeWindowMs = Math.round(
+    this.disputeWindowHours * ONE_HOUR_MS,
+  );
   private readonly createMeetingLink = meetingLinkProviderFromEnv();
 
   constructor(
@@ -324,7 +352,7 @@ export class BookingsService {
       );
 
       const disputeDeadline = new Date(
-        Date.parse(booking.endsAt) + TWENTY_FOUR_HOURS_MS,
+        Date.parse(booking.endsAt) + this.disputeWindowMs,
       ).toISOString();
 
       const confirmed: Booking = {
@@ -413,7 +441,7 @@ export class BookingsService {
           HttpStatus.CONFLICT,
           'Dispute window closed',
           'DISPUTE_WINDOW_CLOSED',
-          'The 24-hour dispute window has closed',
+          `The ${this.disputeWindowHours}-hour dispute window has closed`,
         );
       }
 

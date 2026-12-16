@@ -5,6 +5,7 @@ import { CommonAuthModule } from './common/auth/common-auth.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { HealthModule } from './health/health.module';
 import { LessonsModule } from './lessons/lessons.module';
+import { MessagesModule } from './messages/messages.module';
 import { RatingsModule } from './ratings/ratings.module';
 import { WalletModule } from './wallet/wallet.module';
 
@@ -15,6 +16,7 @@ import { WalletModule } from './wallet/wallet.module';
     WalletModule,
     AuthModule,
     LessonsModule,
+    MessagesModule,
     BookingsModule,
     DisputesModule,
     RatingsModule,

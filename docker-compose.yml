@@ -85,7 +85,7 @@ services:
         condition: service_healthy
 
   mailpit:
-    image: public.ecr.aws/axllent/mailpit
+    image: axllent/mailpit
     profiles: [dev]
     restart: unless-stopped
     ports:

@@ -1,15 +1,21 @@
-import { useState, type FormEvent } from "react"
-import { cancelBooking, confirmBooking, getBooking, openDispute, rateBooking } from "../api/bookings"
+import { useEffect, useState, type FormEvent } from "react"
+import { cancelBooking, confirmBooking, listBookings, openDispute, rateBooking } from "../api/bookings"
 import { ApiError } from "../api/client"
 import type { AuthSession, Booking, BookingStatus, DisputeReason } from "../types/api"
 
-interface MyBookingsViewProps { session: AuthSession; bookings: Booking[]; onUpsertBooking: (booking: Booking) => void; onUnauthorized: () => void }
+interface MyBookingsViewProps {
+  session: AuthSession
+  bookings: Booking[]
+  onSetBookings: (bookings: Booking[]) => void
+  onUpsertBooking: (booking: Booking) => void
+  onUnauthorized: () => void
+}
 
-const STATUS_TABS: Array<"ALL" | BookingStatus> = ["ALL", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "DISPUTED"]
+const STATUS_TABS: Array<"ALL" | BookingStatus> = ["ALL", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "DISPUTED" ]
 
-export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthorized }: MyBookingsViewProps) {
+export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooking, onUnauthorized }: MyBookingsViewProps) {
   const [activeTab, setActiveTab] = useState<"ALL" | BookingStatus>("ALL")
-  const [lookupId, setLookupId] = useState("")
+  const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<string | null>(null)
   const [disputeReason, setDisputeReason] = useState<DisputeReason>("EDUCATOR_ABSENT")
@@ -25,18 +31,16 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
     setError(err instanceof ApiError && err.detail ? `${err.message}: ${err.detail}` : err instanceof Error ? err.message : fallback)
   }
 
-  async function handleLookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!lookupId.trim()) return
-    setBusyId("lookup")
+  useEffect(() => {
+    let active = true
+    setLoading(true)
     setError(null)
-    setNotice(null)
-    try {
-      const found = await getBooking(session, lookupId.trim())
-      onUpsertBooking(found)
-      setLookupId("")
-    } catch (err) { handleApiErr(err, "Booking not found.") } finally { setBusyId(null) }
-  }
+    listBookings(session)
+      .then((items) => { if (active) onSetBookings(items) })
+      .catch((err) => { if (active) handleApiErr(err, "Could not load your bookings.") })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [session])
 
   async function handleTransition(bookingId: string, action: "confirm" | "cancel") {
     setBusyId(bookingId)
@@ -80,10 +84,6 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
     <section className="card" aria-labelledby="bookings-heading">
       <p className="eyebrow">Escrow Lifecycle</p>
       <h2 id="bookings-heading">My Bookings</h2>
-      <form className="inline-form" onSubmit={handleLookup}>
-        <input type="text" value={lookupId} onChange={(e) => setLookupId(e.target.value)} placeholder="Lookup booking by ID (e.g. bkg-9901)" aria-label="Booking ID" />
-        <button type="submit" className="btn-secondary" disabled={busyId === "lookup"}>Load Booking</button>
-      </form>
       <div className="tab-row" role="tablist">
         {STATUS_TABS.map((tab) => (
           <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "tab-btn active" : "tab-btn"} onClick={() => setActiveTab(tab)}>{tab}</button>
@@ -91,7 +91,7 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
       </div>
       {notice ? <p role="status" className="success-banner">{notice}</p> : null}
       {error ? <p role="alert" className="error-banner">{error}</p> : null}
-      {filtered.length === 0 ? <p className="muted">No bookings in this view. Book a lesson or load one by ID.</p> : (
+      {loading ? <p className="muted">Loading your bookings...</p> : filtered.length === 0 ? <p className="muted">No bookings in this view. Book a lesson from Lesson Search.</p> : (
         <div className="booking-list">
           {filtered.map((b) => {
             const isEducator = b.educatorId === session.userId
@@ -100,7 +100,9 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
               <article key={b.id} className="booking-card">
                 <div className="lesson-card-top"><strong>Booking {b.id}</strong><span className="badge">{b.status}</span></div>
                 <p className="muted">Lesson {b.lessonId} · {b.tokenCost} tokens · {new Date(b.startsAt).toLocaleString()}</p>
-                {b.meetingLink ? <p><a href={b.meetingLink} target="_blank" rel="noreferrer">Join Session Link</a></p> : null}
+                {b.status === "CONFIRMED" && b.meetingLink ? (
+                  <p><a href={b.meetingLink} target="_blank" rel="noreferrer" className="btn-primary">Join lesson</a></p>
+                ) : null}
                 {b.status === "CONFIRMED" && b.disputeDeadline ? <p className="muted">Auto-completes after {new Date(b.disputeDeadline).toLocaleString()} unless disputed.</p> : null}
                 <div className="action-row">
                   {b.status === "PENDING" && isEducator ? <button type="button" className="btn-primary" disabled={busyId === b.id} onClick={() => void handleTransition(b.id, "confirm")}>Confirm Booking</button> : null}

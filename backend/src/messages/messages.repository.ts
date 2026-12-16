@@ -23,7 +23,9 @@ export class InMemoryMessagesRepository implements MessagesRepository {
   }
 
   listByBookingId(bookingId: string, limit?: number): Message[] {
-    const list = (this.messagesByBooking.get(bookingId) ?? []).map((m) => ({ ...m }));
+    const list = (this.messagesByBooking.get(bookingId) ?? []).map((m) => ({
+      ...m,
+    }));
     return limit !== undefined ? list.slice(0, limit) : list;
   }
 }

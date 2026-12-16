@@ -1,0 +1,287 @@
+// PostgreSQL schema of the API (ADR-03, docs/architecture/data-model.md).
+// Tables use snake_case; the Prisma models use the camelCase names of openapi.yaml.
+// Rules that Prisma cannot express (triggers, partial indexes, check constraints)
+// are added by hand in prisma/migrations/*/migration.sql. Keep both in step.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum AuthProvider {
+  google
+  github
+}
+
+enum DayOfWeek {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+}
+
+enum WalletKind {
+  USER
+  PLATFORM
+}
+
+enum LedgerAccount {
+  AVAILABLE
+  HELD
+}
+
+enum LedgerEntryType {
+  WELCOME_GRANT
+  ESCROW_HOLD
+  ESCROW_RELEASE
+  ESCROW_REFUND
+  CONTENT_REWARD
+  ADMIN_CORRECTION
+}
+
+enum ActorType {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+enum LessonLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  DISPUTED
+}
+
+enum DisputeReason {
+  EDUCATOR_ABSENT
+  LESSON_NOT_DELIVERED
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED_REFUND
+  RESOLVED_RELEASE
+}
+
+enum DisputeDecision {
+  RESOLVED_REFUND
+  RESOLVED_RELEASE
+  NO_SHOW
+}
+
+model User {
+  id              String       @id @default(uuid()) @db.VarChar(64)
+  email           String?      @unique @db.VarChar(320)
+  displayName     String       @default("") @map("display_name") @db.VarChar(100)
+  bio             String?
+  skills          String[]     @default([])
+  interests       String[]     @default([])
+  role            UserRole     @default(USER)
+  provider        AuthProvider
+  providerSubject String       @map("provider_subject") @db.VarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  availability     AvailabilitySlot[]
+  wallet           Wallet?
+  lessons          Lesson[]
+  pupilBookings    Booking[]          @relation("PupilBookings")
+  educatorBookings Booking[]          @relation("EducatorBookings")
+  disputesResolved Dispute[]          @relation("DisputeResolver")
+  ratingsGiven     Rating[]           @relation("RatingRater")
+  ratingsReceived  Rating[]           @relation("RatingRatee")
+  messages         Message[]
+  auditLogs        AuditLog[]
+
+  @@unique([provider, providerSubject])
+  @@map("users")
+}
+
+model AvailabilitySlot {
+  id        String    @id @default(uuid()) @db.VarChar(64)
+  userId    String    @map("user_id") @db.VarChar(64)
+  dayOfWeek DayOfWeek @map("day_of_week")
+  startTime DateTime  @map("start_time") @db.Time(0)
+  endTime   DateTime  @map("end_time") @db.Time(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("availability_slots")
+}
+
+model Wallet {
+  id     String     @id @default(uuid()) @db.VarChar(64)
+  userId String?    @unique @map("user_id") @db.VarChar(64)
+  kind   WalletKind
+
+  user    User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  entries LedgerEntry[]
+
+  @@map("wallets")
+}
+
+model LedgerTransaction {
+  id        String          @id @default(uuid()) @db.VarChar(64)
+  sequence  Int             @unique @default(autoincrement())
+  type      LedgerEntryType
+  uniqueKey String          @unique @map("unique_key") @db.VarChar(128)
+  bookingId String?         @map("booking_id") @db.VarChar(64)
+  createdBy ActorType       @map("created_by")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking Booking?      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  entries LedgerEntry[]
+
+  @@index([bookingId])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            String        @id @default(uuid()) @db.VarChar(64)
+  transactionId String        @map("transaction_id") @db.VarChar(64)
+  walletId      String        @map("wallet_id") @db.VarChar(64)
+  account       LedgerAccount
+  amount        Int
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  wallet      Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId])
+  @@index([walletId, account])
+  @@map("ledger_entries")
+}
+
+model Lesson {
+  id              String      @id @default(uuid()) @db.VarChar(64)
+  educatorId      String      @map("educator_id") @db.VarChar(64)
+  subject         String      @db.VarChar(100)
+  level           LessonLevel
+  durationMinutes Int         @map("duration_minutes")
+  price           Int
+  description     String?
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  educator User      @relation(fields: [educatorId], references: [id], onDelete: Restrict)
+  bookings Booking[]
+
+  @@index([subject, level, price])
+  @@index([educatorId])
+  @@map("lessons")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.VarChar(64)
+  lessonId        String        @map("lesson_id") @db.VarChar(64)
+  pupilId         String        @map("pupil_id") @db.VarChar(64)
+  educatorId      String        @map("educator_id") @db.VarChar(64)
+  startsAt        DateTime      @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime      @map("ends_at") @db.Timestamptz(3)
+  tokenCost       Int           @map("token_cost")
+  status          BookingStatus @default(PENDING)
+  meetingLink     String?       @map("meeting_link") @db.VarChar(500)
+  disputeDeadline DateTime?     @map("dispute_deadline") @db.Timestamptz(3)
+  reminderSentAt  DateTime?     @map("reminder_sent_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lesson             Lesson              @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  pupil              User                @relation("PupilBookings", fields: [pupilId], references: [id], onDelete: Restrict)
+  educator           User                @relation("EducatorBookings", fields: [educatorId], references: [id], onDelete: Restrict)
+  dispute            Dispute?
+  ratings            Rating[]
+  messages           Message[]
+  ledgerTransactions LedgerTransaction[]
+
+  @@index([status, disputeDeadline])
+  @@index([pupilId])
+  @@index([educatorId])
+  @@map("bookings")
+}
+
+model Dispute {
+  id         String           @id @default(uuid()) @db.VarChar(64)
+  bookingId  String           @unique @map("booking_id") @db.VarChar(64)
+  reason     DisputeReason
+  details    String?
+  status     DisputeStatus    @default(OPEN)
+  decision   DisputeDecision?
+  note       String?
+  resolvedBy String?          @map("resolved_by") @db.VarChar(64)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime?        @map("resolved_at") @db.Timestamptz(3)
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  resolver User?   @relation("DisputeResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@map("disputes")
+}
+
+model Rating {
+  id        String   @id @default(uuid()) @db.VarChar(64)
+  bookingId String   @map("booking_id") @db.VarChar(64)
+  raterId   String   @map("rater_id") @db.VarChar(64)
+  rateeId   String   @map("ratee_id") @db.VarChar(64)
+  score     Int      @db.SmallInt
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  rater   User    @relation("RatingRater", fields: [raterId], references: [id], onDelete: Restrict)
+  ratee   User    @relation("RatingRatee", fields: [rateeId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, raterId])
+  @@index([rateeId])
+  @@map("ratings")
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.VarChar(64)
+  bookingId String   @map("booking_id") @db.VarChar(64)
+  senderId  String   @map("sender_id") @db.VarChar(64)
+  text      String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  sender  User    @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@map("messages")
+}
+
+model AuditLog {
+  id         String    @id @default(uuid()) @db.VarChar(64)
+  action     String    @db.VarChar(100)
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.VarChar(64)
+  targetType String    @map("target_type") @db.VarChar(50)
+  targetId   String    @map("target_id") @db.VarChar(64)
+  details    Json?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}

@@ -1,0 +1,18 @@
+services:
+  api:
+    image: token-learning-api:e2e
+    environment:
+      NODE_ENV: test
+      AUTH_PROVIDER_MODE: stub
+      WELCOME_GRANT_TOKENS: "10"
+  worker:
+    image: token-learning-api:e2e
+  web:
+    image: token-learning-web:e2e
+    ports: !override
+      - "127.0.0.1:8443:443"
+    volumes: !override
+      - test-certs:/etc/nginx/certs
+
+volumes:
+  test-certs:

@@ -1,0 +1,37 @@
+# Browser tests for lesson bookings
+
+Each test opens two browser sessions, one for the educator and one for the pupil.
+The educator publishes a lesson for 5 tokens. The pupil searches for it and
+requests a booking. The first test checks that confirmation leaves 5 tokens
+available and 5 on hold. The second checks that cancellation returns the balance
+to 10 and adds one refund for the same booking.
+
+## Run locally
+
+Use Node.js 24, npm and Docker Compose 2.24.4 or later. Run these commands
+from the repository root with a local Docker engine.
+
+```sh
+npm ci --prefix e2e
+cd e2e
+npx playwright install chromium
+cd ..
+docker compose -p tlp-e2e --env-file .env.example -f docker-compose.yml -f e2e/compose.test.yml up -d --build --wait
+npm test --prefix e2e
+```
+
+The test stack uses its own volumes and serves the site at
+`https://127.0.0.1:8443`. The API uses the existing test provider for sign-in.
+This checks the login flow without contacting Google. The browser sends real
+requests to the application. The test uses the booking ID if the lookup form
+is present. Check the booking page again when #217 and #237 are merged.
+
+Playwright writes the JUnit report to `e2e/reports/browser.xml` and saves
+screenshots of failures under `e2e/reports/results/`. For an existing Chrome
+installation, set `E2E_BROWSER_CHANNEL=chrome` instead of downloading Chromium.
+
+Stop the test stack when you finish.
+
+```sh
+docker compose -p tlp-e2e --env-file .env.example -f docker-compose.yml -f e2e/compose.test.yml down
+```

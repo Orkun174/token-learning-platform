@@ -19,7 +19,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 # docker-entrypoint.sh applies these migrations before the API starts.
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/prisma.config.ts ./
-COPY --from=build --chown=node:node --chmod=755 docker-entrypoint.sh ./
+COPY --chown=node:node --chmod=755 docker-entrypoint.sh ./
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
 USER node
 EXPOSE 3000

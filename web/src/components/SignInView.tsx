@@ -87,7 +87,7 @@ export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEn
           Demo Educator
         </button>
       </div>
-      ) : null}`
+      ) : null}
 
 
       {error ? (

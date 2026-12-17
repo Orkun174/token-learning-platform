@@ -1,0 +1,26 @@
+services:
+  db:
+    environment:
+      POSTGRES_USER: qa
+      POSTGRES_PASSWORD: qa-only
+      POSTGRES_DB: tlp_qa
+  api:
+    image: token-learning-api:db-test
+    environment: &test-env
+      NODE_ENV: test
+      AUTH_PROVIDER_MODE: stub
+      DATABASE_URL: postgresql://qa:qa-only@db:5432/tlp_qa
+      JWT_SECRET: qa-only-local-secret-not-for-production
+      WELCOME_GRANT_TOKENS: '10'
+      DISPUTE_WINDOW_HOURS: '24'
+      AUTO_COMPLETE_INTERVAL_SECONDS: '1'
+      EMAIL_PROVIDER: stub
+      VIDEO_PROVIDER: jitsi
+    ports:
+      - '127.0.0.1:8300:3000'
+  worker:
+    image: token-learning-api:db-test
+    environment: *test-env
+    depends_on:
+      api:
+        condition: service_healthy

@@ -148,5 +148,28 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
           score: 4,
         }),
       );
+
+    // Rated educator now appears in GET /api/lessons with educatorRating and minRating filter
+    lessonsService.registerLesson({
+      educatorId: outsider.userId,
+      subject: 'Operating Systems',
+      level: 'INTERMEDIATE',
+      durationMinutes: 60,
+      price: 5,
+    });
+
+    const searchRes = await request(app.getHttpServer())
+      .get('/api/lessons?minRating=4')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200);
+
+    expect(searchRes.body).toHaveLength(1);
+    expect((searchRes.body as Array<Record<string, unknown>>)[0]).toMatchObject(
+      {
+        id: lesson.id,
+        educatorId: educator.userId,
+        educatorRating: 5,
+      },
+    );
   });
 });

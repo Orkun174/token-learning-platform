@@ -4,6 +4,14 @@
 - **Repository:** <https://github.com/Orkun174/token-learning-platform>
 - **Individual contributions:** [CONTRIBUTIONS.md](../CONTRIBUTIONS.md)
 
+## Final Stage (Part of #212)
+
+- **Target Date:** December 25, 2026
+- **Tracking Issue:** [#212](https://github.com/Orkun174/token-learning-platform/issues/212)
+- **Meetings & Retrospective:** [final-planning.md](meetings/final-planning.md), [final-standups.md](meetings/final-standups.md), [final-retrospective.md](meetings/final-retrospective.md)
+- **RACI Matrix:** [team-roles-raci.docx](team-roles-raci.docx)
+- **Backlog & Final Scope:** [product-backlog.md](product-backlog.md)
+
 ## Sprint 3 – Minimum Viable Product, CI and Unit Tests
 
 - **Milestone:** [Sprint 3](https://github.com/Orkun174/token-learning-platform/milestone/2) (due December 14, 2026)

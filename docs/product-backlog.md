@@ -152,11 +152,11 @@ Stories are broken into technical tasks, listed in story priority order. Each ta
 
 ## 7. Final Scope
 
-Product Owner decision of December 14, 2026. All Must and Should stories are in scope. Of the Could stories only US-02 is in scope, because the time search of US-08 needs availability.
+Product Owner decision of December 14, 2026. All Must and Should stories are in scope. Of the Could stories only US-02 is in scope, because the time search of US-08 needs availability. US-20 is partly done: its API is ready, but there is no screen.
 
 | Story | Issue | Owner | Final status |
 | --- | --- | --- | --- |
-| US-01 | #110 | Arda | Implemented |
+| US-01 | #110 | Arda | Implemented; the web sign-in is part of #218 |
 | US-03 | #112 | Alperen | Implemented |
 | US-04 | #111 | Alperen | Implemented |
 | US-05 | #123 | Alperen | Implemented |
@@ -175,7 +175,7 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 | US-16 | #125 | Orkun | Out of scope |
 | US-18 | #127 | Onur | Out of scope |
 | US-19 | #128 | Arda | Out of scope |
-| US-20 | #129 | Yusuf | Out of scope |
+| US-20 | #129 | Yusuf | Partly implemented; the API only, there is no screen |
 | US-21 | #130 | Berat | Out of scope |
 
 The out of scope stories have Could priority. The main user journey does not need them and there is not enough time before the final deadline of December 27, 2026.

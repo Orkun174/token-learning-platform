@@ -153,6 +153,32 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
     });
   });
 
+  it('names the configured window when a dispute comes too late (#219)', async () => {
+    process.env.DISPUTE_WINDOW_HOURS = '2';
+    try {
+      bookingsService = new BookingsService(lessonsService, walletService);
+      disputesService = new DisputesService(bookingsService, disputesRepo);
+      const confirmed = await createConfirmedBooking();
+      expect(confirmed.disputeDeadline).toBe('2099-12-20T13:00:00.000Z');
+
+      await expect(
+        disputesService.openDispute(
+          pupilId,
+          confirmed.id,
+          { reason: 'LESSON_NOT_DELIVERED' },
+          new Date('2099-12-20T13:00:01.000Z'),
+        ),
+      ).rejects.toMatchObject({
+        problem: {
+          code: 'DISPUTE_WINDOW_CLOSED',
+          detail: 'The 2-hour dispute window has closed',
+        },
+      });
+    } finally {
+      delete process.env.DISPUTE_WINDOW_HOURS;
+    }
+  });
+
   it('rejects a late dispute with 409 DISPUTE_WINDOW_CLOSED if completion already won (BR-13)', async () => {
     const confirmed = await createConfirmedBooking();
     await bookingsService.completeDueBookings(afterDeadline);

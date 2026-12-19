@@ -107,7 +107,7 @@ Each decision records the context, the options that were considered, the choice,
 **Trade-offs:**
 
 - ➕ The platform can be developed, demonstrated and tested without external accounts.
-- ➕ A provider can be changed (for example Zoom to Google Meet) by adding one adapter.
+- ➕ A provider can be changed (for example Jitsi Meet to Zoom) by adding one adapter.
 - ➖ Stubs can hide integration problems; the real adapters must be tested once against the real service before the release.
 
 ## ADR-07 OAuth sign-in with short-lived JWT access tokens

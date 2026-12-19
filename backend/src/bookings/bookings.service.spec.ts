@@ -233,10 +233,10 @@ describe('BookingsService (US-09 & US-10)', () => {
       ['a blank lessonId', { lessonId: '  ', startsAt: slotStart }],
       ['a non-string startsAt', { lessonId: 'lsn-1', startsAt: 123 }],
     ])('rejects %s with 400 VALIDATION_ERROR', (_label, body) => {
-      expectProblem(
-        () => bookingsService.createBooking(pupilId, body as never),
-        { status: HttpStatus.BAD_REQUEST, code: 'VALIDATION_ERROR' },
-      );
+      expectProblem(() => bookingsService.createBooking(pupilId, body), {
+        status: HttpStatus.BAD_REQUEST,
+        code: 'VALIDATION_ERROR',
+      });
     });
 
     it('rejects an unparseable startsAt with 400 VALIDATION_ERROR', () => {
@@ -366,6 +366,66 @@ describe('BookingsService (US-09 & US-10)', () => {
         'REPEAT_LESSON_LIMIT must be a positive integer',
       );
     });
+  });
+
+  describe('dispute window (US-12 / BR-08, #219)', () => {
+    afterEach(() => {
+      delete process.env.DISPUTE_WINDOW_HOURS;
+    });
+
+    async function confirmWith(service: BookingsService) {
+      const booking = service.createBooking(pupilId, {
+        lessonId: 'lsn-1',
+        startsAt: slotStart,
+      });
+      return service.confirmBooking(educatorId, booking.id);
+    }
+
+    it('sets disputeDeadline to the lesson end plus DISPUTE_WINDOW_HOURS and pays out after it', async () => {
+      process.env.DISPUTE_WINDOW_HOURS = '0.5';
+      const service = new BookingsService(lessonsService, walletService);
+
+      const confirmed = await confirmWith(service);
+      // 1-hour lesson 10:00 -> 11:00, plus 30 minutes.
+      expect(confirmed.disputeDeadline).toBe('2099-12-20T11:30:00.000Z');
+
+      await service.completeDueBookings(new Date('2099-12-20T11:29:59.000Z'));
+      expect(service.getBooking(pupilId, confirmed.id).status).toBe(
+        'CONFIRMED',
+      );
+
+      await service.completeDueBookings(new Date('2099-12-20T11:30:00.000Z'));
+      expect(service.getBooking(pupilId, confirmed.id).status).toBe(
+        'COMPLETED',
+      );
+      expect(walletService.getBalance(educatorId).tokenBalance).toBe(8);
+    });
+
+    it('uses the lesson end as disputeDeadline when the window is 0', async () => {
+      process.env.DISPUTE_WINDOW_HOURS = '0';
+      const service = new BookingsService(lessonsService, walletService);
+
+      const confirmed = await confirmWith(service);
+      expect(confirmed.disputeDeadline).toBe(confirmed.endsAt);
+    });
+
+    it('keeps 24 hours when DISPUTE_WINDOW_HOURS is empty', async () => {
+      process.env.DISPUTE_WINDOW_HOURS = ' ';
+      const service = new BookingsService(lessonsService, walletService);
+
+      const confirmed = await confirmWith(service);
+      expect(confirmed.disputeDeadline).toBe('2099-12-21T11:00:00.000Z');
+    });
+
+    it.each(['-1', 'one day'])(
+      'fails fast on an invalid window setting "%s"',
+      (value) => {
+        process.env.DISPUTE_WINDOW_HOURS = value;
+        expect(
+          () => new BookingsService(lessonsService, walletService),
+        ).toThrow('DISPUTE_WINDOW_HOURS must be a number of 0 or more');
+      },
+    );
   });
 
   describe('getBooking', () => {

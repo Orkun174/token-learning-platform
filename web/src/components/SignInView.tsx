@@ -5,18 +5,21 @@ import type { AuthSession, OAuthProvider } from "../types/api"
 interface SignInViewProps {
   onAuthenticated: (session: AuthSession) => void
   fetchImpl?: typeof fetch
+  stubMode?: boolean
 }
 
-export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
+const isStubAuthEnabled = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
+
+export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEnabled }: SignInViewProps) {
   const [provider, setProvider] = useState<OAuthProvider>("google")
   const [token, setToken] = useState("oauth2_demo_token")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function submitLogin(selectedProvider: OAuthProvider) {
-    const trimmed = token.trim()
+  async function submitLogin(selectedProvider: OAuthProvider, rawToken: string = token) {
+    const trimmed = rawToken.trim()
     if (!trimmed) {
-      setError("Please enter an OAuth provider access token to continue.")
+      setError("Please enter an OAuth provider access token or choose a quick demo account.")
       return
     }
     setProvider(selectedProvider)
@@ -74,6 +77,18 @@ export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
           disabled={submitting}
         />
       </form>
+
+      {stubMode ? (
+        <div className="oauth-actions" aria-label="Quick demo sign-in">
+        <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submitLogin("github", "demo-pupil")}>
+          Demo Pupil
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submitLogin("github", "demo-educator")}>
+          Demo Educator
+        </button>
+      </div>
+      ) : null}
+
 
       {error ? (
         <p className="error-banner" role="alert">

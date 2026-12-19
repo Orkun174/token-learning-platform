@@ -29,6 +29,13 @@ Owner: Product Owner. This scenario walks through the nine Must user stories (US
 ## Notes for the demo
 
 - The lesson price is 10 so that the pupil's welcome grant (10 tokens) covers it exactly.
-- Step 12 needs 24 hours to pass. For the demo we use a seeded booking whose lesson ended more than 24 hours ago, or the documented time shortcut. To be confirmed with the backend owner.
+- Step 12 waits for the dispute window after the lesson end, 24 hours by default. For the demo, shorten it in `.env` before `docker compose up -d`:
+
+  ```dotenv
+  DISPUTE_WINDOW_HOURS=0.05
+  AUTO_COMPLETE_INTERVAL_SECONDS=10
+  ```
+
+  `0.05` hours is 3 minutes, and the completion job checks every 10 seconds. Book a 15-minute lesson that starts in 2 minutes; about 20 minutes later step 12 has happened. Start this booking at the beginning of the demo and show step 12 at the end. Set the window back to `24` afterwards.
 - Price indicator rule (PO decision, issue #115): within 10% of the average is AROUND_AVERAGE, below is BELOW_AVERAGE, above is ABOVE_AVERAGE.
 - Default suggested price when no listings exist is 10 tokens (PO decision, issue #113).

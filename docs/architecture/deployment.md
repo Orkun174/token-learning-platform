@@ -30,7 +30,7 @@ flowchart TB
     end
 
     oauth["<b>Google / GitHub OAuth</b><br/>[External]"]
-    video["<b>Video Conferencing API</b><br/>[External]"]
+    video["<b>Jitsi Meet</b><br/>[External, meet.jit.si]"]
     smtp["<b>SMTP provider</b><br/>[External, production]"]
 
     browser -- "HTTPS 443" --> web
@@ -40,7 +40,7 @@ flowchart TB
     db --- pgdata
     api --- uploads
     api -- "HTTPS" --> oauth
-    api -- "HTTPS, or the built-in stub" --> video
+    browser -- "HTTPS, lesson video room" --> video
     api -- "SMTP 1025 in development" --> mail
     worker -- "SMTP 1025 in development" --> mail
     api -. "SMTP 587 TLS in production" .-> smtp
@@ -66,7 +66,7 @@ flowchart TB
 | `db` | `postgres:16-alpine` | 5432, internal only | `pgdata` mounted at `/var/lib/postgresql/data` | Health check `pg_isready` |
 | `mailpit` | `axllent/mailpit` | 8025 (web inbox) on localhost only | None | Only in the `dev` Compose profile |
 
-Only the `web` service publishes ports (`mailpit` publishes its inbox on localhost only, in the `dev` profile). The `internal` network has no route out of the host. `db` is only on this network, so it can neither be reached from outside nor reach the internet (NFR-04, NFR-06). `api` and `worker` also join `edge` because they call Google and GitHub to verify sign-in tokens, the video provider and the SMTP server; they publish no ports, so they still cannot be reached from outside.
+Only the `web` service publishes ports (`mailpit` publishes its inbox on localhost only, in the `dev` profile). The `internal` network has no route out of the host. `db` is only on this network, so it can neither be reached from outside nor reach the internet (NFR-04, NFR-06). `api` and `worker` also join `edge` because they call Google and GitHub to verify sign-in tokens and the SMTP server; they publish no ports, so they still cannot be reached from outside.
 
 ## 3. Configuration
 
@@ -83,7 +83,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `EMAIL_PROVIDER` | api, worker | `stub` or `smtp` | Chooses the email adapter |
 | `SMTP_URL` | api, worker | `smtp://mailpit:1025` | Email server |
 | `WELCOME_GRANT_TOKENS` | api | `10` | Welcome balance (FR-06) |
-| `DISPUTE_WINDOW_HOURS` | api, worker | `24` | Time after the lesson end until `disputeDeadline` (BR-08) |
+| `DISPUTE_WINDOW_HOURS` | api, worker | `24` | Hours after the lesson end until `disputeDeadline` (BR-08). Decimals are allowed, for example `0.05` (3 minutes) for a demo; empty keeps 24 |
 | `AUTO_COMPLETE_INTERVAL_SECONDS` | api | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `api` while bookings are kept in memory and moves to `worker` with the PostgreSQL store |
 | `REPEAT_LESSON_LIMIT` | api | `3` | Lessons a pupil can book with the same educator within the window (BR-12) |
 | `REPEAT_LESSON_WINDOW_DAYS` | api | `30` | Length of the repeat-lesson window in days (BR-12) |

@@ -101,3 +101,69 @@ button, input, select, textarea { font: inherit; }
 .amount-credit { color: var(--success-text); font-weight: 700; }
 .amount-debit { color: var(--danger-text); font-weight: 700; }
 @media (max-width: 640px) { .topbar { padding: var(--space-3) var(--space-4); } .app-main { margin: var(--space-4) auto; padding: 0 var(--space-3); } .card, .signin-card, .workspace-panel { padding: var(--space-4); } }
+
+.price-tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: var(--radius-pill); }
+.price-below_average { background: var(--success-bg); color: var(--success-text); }
+.price-around_average { background: var(--brand-stone); color: var(--brand-navy); }
+.price-above_average { background: var(--warning-bg); color: var(--warning-text); }
+.status-badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: var(--radius-pill); background: var(--brand-stone-light); color: var(--brand-navy); }
+.status-confirmed { background: var(--success-bg); color: var(--success-text); }
+.status-cancelled { background: var(--danger-bg); color: var(--danger-text); }
+.status-disputed { background: var(--warning-bg); color: var(--warning-text); }
+.status-completed { background: var(--brand-orange-soft); color: var(--brand-orange); }
+
+
+
+
+
+
+
+
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url('/leaves-bg.jpg');
+  background-size: 760px 760px;
+  background-repeat: repeat;
+  opacity: 0.72;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: rgba(247, 245, 240, 0.24);
+}
+.app-shell { position: relative; z-index: 1; }
+.card, .signin-card, .workspace-panel { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px); border-color: var(--border-color); box-shadow: 0 8px 24px rgba(27, 38, 79, 0.08); }
+.lesson-card, .booking-card, .stat-card { background: var(--bg-surface); transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
+.lesson-card:hover, .booking-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.stat-card { border-top: 3px solid var(--brand-orange); }
+
+/* Leaf-shaped top-left navigation buttons (#237) */
+.topnav .nav-btn:not(.signout-btn) {
+  border-radius: 18px 4px 18px 4px;
+  padding: 0.48rem 0.95rem;
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.topnav .nav-btn:not(.signout-btn):nth-child(even) {
+  border-radius: 4px 18px 4px 18px;
+}
+.topnav .nav-btn:not(.signout-btn):hover {
+  transform: translateY(-1px);
+  background: var(--brand-orange-soft);
+  border-color: var(--brand-orange);
+}
+.topnav .nav-btn.active:not(.signout-btn) {
+  background: var(--brand-navy);
+  color: #FFFFFF;
+  border-color: var(--brand-navy);
+  box-shadow: 0 4px 12px rgba(27, 38, 79, 0.18);
+}

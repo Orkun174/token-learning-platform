@@ -6,6 +6,13 @@ requests a booking. The first test checks that confirmation leaves 5 tokens
 available and 5 on hold. The second checks that cancellation returns the balance
 to 10 and adds one refund for the same booking.
 
+## In CI
+
+The **Browser E2E – booking and wallet** job in the CI workflow runs the same
+commands on every pull request. The JUnit report and the failure screenshots
+are in the `test-results-browser-e2e` artifact, and the test cases are in the
+**Browser E2E test report** of the run summary.
+
 ## Run locally
 
 Use Node.js 24, npm and Docker Compose 2.24.4 or later. Run these commands

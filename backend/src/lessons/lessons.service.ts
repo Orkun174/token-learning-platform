@@ -1,5 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
+import { RatingsSummaryService } from '../ratings/ratings-summary.service';
 import {
   PriceIndicator,
   PriceSuggestion,
@@ -38,6 +39,7 @@ export type NewLessonListing = Omit<
 >;
 
 export type LessonListing = Omit<LessonRecord, 'active'> & {
+  educatorRating?: number;
   suggestedPrice: number;
   priceIndicator: PriceIndicator;
 };
@@ -57,6 +59,11 @@ export interface LessonSearchFilters {
 export class LessonsService {
   private readonly lessonsById = new Map<string, LessonRecord>();
   private counter = 0;
+
+  constructor(
+    @Optional()
+    private readonly ratingsSummary?: RatingsSummaryService,
+  ) {}
 
   registerLesson(input: CreateLessonInput): LessonRecord {
     this.counter += 1;
@@ -100,20 +107,31 @@ export class LessonsService {
   }
 
   /**
-   * US-08. Listings have no availability or rating data yet, so there is no
-   * time filter, and a minimum rating above 0 matches no listing.
+   * US-08 & US-17: Searches active listings and applies `minRating` against
+   * the educator's received ratings. Listings have no availability data yet,
+   * so there is no time filter.
    */
   searchListings(filters: LessonSearchFilters): LessonListing[] {
     const subject = filters.subject?.toLowerCase();
+    const minRating = filters.minRating;
     return [...this.lessonsById.values()]
-      .filter(
-        (lesson) =>
-          lesson.active &&
-          (!subject || lesson.subject.trim().toLowerCase() === subject) &&
-          (!filters.level || lesson.level === filters.level) &&
-          (!filters.maxPrice || lesson.price <= filters.maxPrice) &&
-          !filters.minRating,
-      )
+      .filter((lesson) => {
+        if (
+          !lesson.active ||
+          (subject && lesson.subject.trim().toLowerCase() !== subject) ||
+          (filters.level && lesson.level !== filters.level) ||
+          (filters.maxPrice && lesson.price > filters.maxPrice)
+        ) {
+          return false;
+        }
+        if (minRating !== undefined && minRating > 0) {
+          const rating = this.getEducatorRating(lesson.educatorId);
+          if (rating === undefined || rating < minRating) {
+            return false;
+          }
+        }
+        return true;
+      })
       .map((lesson) => {
         const { suggestedPrice } = this.getPriceSuggestion(
           lesson.subject.trim(),
@@ -123,10 +141,19 @@ export class LessonsService {
       });
   }
 
+  private getEducatorRating(educatorId: string): number | undefined {
+    const summary = this.ratingsSummary?.getUserRatingSummary(educatorId);
+    if (!summary || summary.ratingCount === 0) {
+      return undefined;
+    }
+    return summary.ratingAverage;
+  }
+
   private toListing(
     record: LessonRecord,
     suggestedPrice: number,
   ): LessonListing {
+    const educatorRating = this.getEducatorRating(record.educatorId);
     return {
       id: record.id,
       educatorId: record.educatorId,
@@ -135,6 +162,7 @@ export class LessonsService {
       durationMinutes: record.durationMinutes,
       price: record.price,
       description: record.description,
+      ...(educatorRating !== undefined ? { educatorRating } : {}),
       suggestedPrice,
       priceIndicator: priceIndicator(record.price, suggestedPrice),
     };

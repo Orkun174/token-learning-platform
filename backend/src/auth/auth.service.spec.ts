@@ -68,7 +68,7 @@ describe('AuthService (US-01 sign-in, US-03 welcome grant)', () => {
       userId: first.userId,
       role: 'USER',
     });
-    expect(walletService.getBalance(first.userId)).toEqual({
+    expect(await walletService.getBalance(first.userId)).toEqual({
       userId: first.userId,
       tokenBalance: DEFAULT_WELCOME_GRANT_TOKENS,
       heldTokens: 0,
@@ -88,10 +88,10 @@ describe('AuthService (US-01 sign-in, US-03 welcome grant)', () => {
 
     expect(second.userId).toBe(first.userId);
     expect(second.isNewUser).toBe(false);
-    expect(walletService.getBalance(first.userId).tokenBalance).toBe(
+    expect((await walletService.getBalance(first.userId)).tokenBalance).toBe(
       DEFAULT_WELCOME_GRANT_TOKENS,
     );
-    expect(walletService.listTransactions(first.userId)).toHaveLength(1);
+    expect(await walletService.listTransactions(first.userId)).toHaveLength(1);
   });
 
   it('keeps Google and GitHub accounts with the same id apart', async () => {
@@ -116,7 +116,7 @@ describe('AuthService (US-01 sign-in, US-03 welcome grant)', () => {
 
     expect(a.userId).toBe(b.userId);
     expect([a.isNewUser, b.isNewUser].filter(Boolean)).toHaveLength(1);
-    expect(walletService.listTransactions(a.userId)).toHaveLength(1);
+    expect(await walletService.listTransactions(a.userId)).toHaveLength(1);
   });
 
   it('passes the trimmed token to the provider check (T-01)', async () => {

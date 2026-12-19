@@ -3,9 +3,12 @@ import { AuditModule } from '../audit/audit.module';
 import { BookingsModule } from '../bookings/bookings.module';
 import { AdminDisputesController } from './admin-disputes.controller';
 import { DisputesController } from './disputes.controller';
+import { repositoryProvider } from '../database/repository-provider';
 import {
   DISPUTES_REPOSITORY,
   InMemoryDisputesRepository,
+  PrismaDisputesRepository,
+  type DisputesRepository,
 } from './disputes.repository';
 import { DisputesService } from './disputes.service';
 
@@ -13,10 +16,11 @@ import { DisputesService } from './disputes.service';
   imports: [BookingsModule, AuditModule],
   controllers: [DisputesController, AdminDisputesController],
   providers: [
-    {
-      provide: DISPUTES_REPOSITORY,
-      useClass: InMemoryDisputesRepository,
-    },
+    repositoryProvider<DisputesRepository>(
+      DISPUTES_REPOSITORY,
+      () => new InMemoryDisputesRepository(),
+      (prisma) => new PrismaDisputesRepository(prisma),
+    ),
     DisputesService,
   ],
   exports: [DisputesService, DISPUTES_REPOSITORY],

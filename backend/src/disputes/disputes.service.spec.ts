@@ -26,7 +26,7 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
   const exactDeadline = new Date('2099-12-21T11:00:00.000Z');
   const afterDeadline = new Date('2099-12-21T11:00:01.000Z');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
@@ -38,7 +38,7 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
       auditService,
     );
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId,
       subject: 'Linear Algebra',
@@ -46,11 +46,11 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
       durationMinutes: 60,
       price: 6,
     });
-    walletService.grantWelcomeBalance(pupilId, 20);
+    await walletService.grantWelcomeBalance(pupilId, 20);
   });
 
   async function createConfirmedBooking() {
-    const booking = bookingsService.createBooking(pupilId, {
+    const booking = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt: slotStart,
     });
@@ -78,14 +78,16 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
       resolution: null,
       resolvedAt: null,
     });
-    expect(disputesRepo.findByBookingId(confirmed.id)?.id).toBe(dispute.id);
-    expect(disputesRepo.listAll()).toHaveLength(1);
+    expect((await disputesRepo.findByBookingId(confirmed.id))?.id).toBe(
+      dispute.id,
+    );
+    expect(await disputesRepo.list({ limit: 100 })).toHaveLength(1);
 
     // Booking is DISPUTED and tokens stay held in escrow
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(pupilId)).toEqual({
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect(await walletService.getBalance(pupilId)).toEqual({
       userId: pupilId,
       tokenBalance: 14,
       heldTokens: 6,
@@ -96,11 +98,11 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
       new Date('2099-12-25T00:00:00.000Z'),
     );
     expect(run.completed).toEqual([]);
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
-    expect(walletService.getBalance(pupilId).heldTokens).toBe(6);
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
+    expect((await walletService.getBalance(pupilId)).heldTokens).toBe(6);
   });
 
   it('rejects disputes opened before the lesson starts with 409 INVALID_STATUS_TRANSITION', async () => {
@@ -121,9 +123,9 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
     });
 
     // Booking stays CONFIRMED so it can still be cancelled before start
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'CONFIRMED',
-    );
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('CONFIRMED');
 
     // At exact start time, opening a dispute is allowed
     const dispute = await disputesService.openDispute(
@@ -216,14 +218,14 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
     if (completionOutcome.status === 'fulfilled') {
       expect(completionOutcome.value.completed).toHaveLength(0);
     }
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
   });
 
   it('rejects duplicate disputes, non-confirmed bookings, non-pupils, unknown bookings, and bad payloads', async () => {
-    const pending = bookingsService.createBooking(pupilId, {
+    const pending = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt: slotStart,
     });
@@ -325,17 +327,17 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
         resolution: { decision: 'RESOLVED_REFUND', note: 'Refund approved' },
       });
       expect(resolved.resolvedAt).toBeTruthy();
-      expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-        'CANCELLED',
-      );
-      expect(walletService.getBalance(pupilId)).toEqual({
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('CANCELLED');
+      expect(await walletService.getBalance(pupilId)).toEqual({
         userId: pupilId,
         tokenBalance: 20,
         heldTokens: 0,
       });
-      expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
-      expect(auditService.listAll()).toHaveLength(1);
-      expect(auditService.listAll()[0]).toMatchObject({
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
+      expect(await auditService.listAll()).toHaveLength(1);
+      expect((await auditService.listAll())[0]).toMatchObject({
         action: 'DISPUTE_RESOLVED',
         actorType: 'ADMIN',
         actorId: 'adm-1',
@@ -363,20 +365,20 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
 
       expect(resolved.status).toBe('RESOLVED_RELEASE');
       expect(resolved.resolution).toEqual({ decision: 'RESOLVED_RELEASE' });
-      expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-        'COMPLETED',
-      );
-      expect(walletService.getBalance(pupilId)).toEqual({
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('COMPLETED');
+      expect(await walletService.getBalance(pupilId)).toEqual({
         userId: pupilId,
         tokenBalance: 14,
         heldTokens: 0,
       });
-      expect(walletService.getBalance(educatorId)).toEqual({
+      expect(await walletService.getBalance(educatorId)).toEqual({
         userId: educatorId,
         tokenBalance: 6,
         heldTokens: 0,
       });
-      expect(auditService.listAll()).toHaveLength(1);
+      expect(await auditService.listAll()).toHaveLength(1);
     });
 
     it('resolves NO_SHOW by refunding the pupil, setting booking NO_SHOW, and dispute RESOLVED_REFUND', async () => {
@@ -402,10 +404,10 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
         decision: 'NO_SHOW',
         note: 'Educator did not attend',
       });
-      expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-        'NO_SHOW',
-      );
-      expect(walletService.getBalance(pupilId)).toEqual({
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('NO_SHOW');
+      expect(await walletService.getBalance(pupilId)).toEqual({
         userId: pupilId,
         tokenBalance: 20,
         heldTokens: 0,
@@ -440,15 +442,15 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
           code: 'DISPUTE_ALREADY_RESOLVED',
         },
       });
-      expect(auditService.listAll()).toHaveLength(1);
+      expect(await auditService.listAll()).toHaveLength(1);
     });
 
     it('lists disputes oldest first and validates bad payloads and unknown IDs', async () => {
-      const b1 = bookingsService.createBooking(pupilId, {
+      const b1 = await bookingsService.createBooking(pupilId, {
         lessonId: 'lsn-1',
         startsAt: '2099-12-20T10:00:00.000Z',
       });
-      const b2 = bookingsService.createBooking(pupilId, {
+      const b2 = await bookingsService.createBooking(pupilId, {
         lessonId: 'lsn-1',
         startsAt: '2099-12-21T10:00:00.000Z',
       });
@@ -468,7 +470,7 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
         new Date('2099-12-20T10:00:00.000Z'),
       );
 
-      expect(disputesService.listDisputes().map((d) => d.id)).toEqual([
+      expect((await disputesService.listDisputes()).map((d) => d.id)).toEqual([
         d1.id,
         d2.id,
       ]);

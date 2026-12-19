@@ -20,7 +20,7 @@ describe('AdminDisputesController (US-14)', () => {
   const admin = { userId: 'adm-1', role: 'ADMIN' as const };
   const exactStart = new Date('2099-12-20T10:00:00.000Z');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
@@ -32,7 +32,7 @@ describe('AdminDisputesController (US-14)', () => {
     );
     controller = new AdminDisputesController(disputesService);
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId: 'edu-1',
       subject: 'Algorithms',
@@ -40,11 +40,11 @@ describe('AdminDisputesController (US-14)', () => {
       durationMinutes: 60,
       price: 5,
     });
-    walletService.grantWelcomeBalance('pupil-1', 20);
+    await walletService.grantWelcomeBalance('pupil-1', 20);
   });
 
   it('lists disputes with optional status/limit and resolves a dispute', async () => {
-    const booking = bookingsService.createBooking('pupil-1', {
+    const booking = await bookingsService.createBooking('pupil-1', {
       lessonId: 'lsn-1',
       startsAt: '2099-12-20T10:00:00.000Z',
     });
@@ -56,10 +56,10 @@ describe('AdminDisputesController (US-14)', () => {
       exactStart,
     );
 
-    expect(controller.listDisputes()).toHaveLength(1);
-    expect(controller.listDisputes('   ', '10')).toHaveLength(1);
-    expect(controller.listDisputes('OPEN', '1')).toHaveLength(1);
-    expect(controller.listDisputes('RESOLVED_REFUND')).toEqual([]);
+    expect(await controller.listDisputes()).toHaveLength(1);
+    expect(await controller.listDisputes('   ', '10')).toHaveLength(1);
+    expect(await controller.listDisputes('OPEN', '1')).toHaveLength(1);
+    expect(await controller.listDisputes('RESOLVED_REFUND')).toEqual([]);
 
     const resolved = await controller.resolveDispute(admin, opened.id, {
       decision: 'NO_SHOW',
@@ -72,7 +72,7 @@ describe('AdminDisputesController (US-14)', () => {
     });
   });
 
-  it('rejects invalid status or limit query params with 400 VALIDATION_ERROR', () => {
+  it('rejects invalid status or limit query params with 400 VALIDATION_ERROR', async () => {
     for (const [status, limit] of [
       ['UNKNOWN', undefined],
       [['OPEN', 'RESOLVED_REFUND'], undefined],
@@ -81,7 +81,7 @@ describe('AdminDisputesController (US-14)', () => {
       [undefined, '101'],
     ] as Array<[unknown, unknown]>) {
       try {
-        controller.listDisputes(status, limit);
+        await controller.listDisputes(status, limit);
         fail('Expected ProblemException');
       } catch (err) {
         expect(err).toBeInstanceOf(ProblemException);

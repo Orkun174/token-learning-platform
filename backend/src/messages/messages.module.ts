@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
 import { MessagesController } from './messages.controller';
+import { repositoryProvider } from '../database/repository-provider';
 import {
   InMemoryMessagesRepository,
   MESSAGES_REPOSITORY,
+  PrismaMessagesRepository,
+  type MessagesRepository,
 } from './messages.repository';
 import { MessagesService } from './messages.service';
 
@@ -11,7 +14,11 @@ import { MessagesService } from './messages.service';
   imports: [BookingsModule],
   controllers: [MessagesController],
   providers: [
-    { provide: MESSAGES_REPOSITORY, useClass: InMemoryMessagesRepository },
+    repositoryProvider<MessagesRepository>(
+      MESSAGES_REPOSITORY,
+      () => new InMemoryMessagesRepository(),
+      (prisma) => new PrismaMessagesRepository(prisma),
+    ),
     MessagesService,
   ],
   exports: [MessagesService],

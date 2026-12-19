@@ -22,17 +22,19 @@ describe('LessonsController create listing', () => {
     controller = new LessonsController(service);
   });
 
-  const codeOf = (body?: Record<string, unknown>): string | undefined => {
+  const codeOf = async (
+    body?: Record<string, unknown>,
+  ): Promise<string | undefined> => {
     try {
-      controller.createLesson(user, body);
+      await controller.createLesson(user, body);
     } catch (error) {
       return (error as ProblemException).problem.code;
     }
     return undefined;
   };
 
-  it('creates a listing with the suggested price and indicator', () => {
-    const created = controller.createLesson(user, lesson);
+  it('creates a listing with the suggested price and indicator', async () => {
+    const created = await controller.createLesson(user, lesson);
 
     expect(created).toMatchObject({
       educatorId: 'edu-1',
@@ -40,21 +42,23 @@ describe('LessonsController create listing', () => {
       suggestedPrice: 10,
       priceIndicator: 'AROUND_AVERAGE',
     });
-    expect(service.findById(created.id)).toBeDefined();
+    expect(await service.findById(created.id)).toBeDefined();
   });
 
-  it('accepts the limits of the range', () => {
-    expect(codeOf({ ...lesson, price: 5 })).toBeUndefined();
-    expect(codeOf({ ...lesson, subject: 'Java', price: 15 })).toBeUndefined();
+  it('accepts the limits of the range', async () => {
+    expect(await codeOf({ ...lesson, price: 5 })).toBeUndefined();
+    expect(
+      await codeOf({ ...lesson, subject: 'Java', price: 15 }),
+    ).toBeUndefined();
   });
 
-  it('rejects a price outside the range', () => {
-    expect(codeOf({ ...lesson, price: 4 })).toBe('PRICE_OUT_OF_RANGE');
-    expect(codeOf({ ...lesson, price: 16 })).toBe('PRICE_OUT_OF_RANGE');
+  it('rejects a price outside the range', async () => {
+    expect(await codeOf({ ...lesson, price: 4 })).toBe('PRICE_OUT_OF_RANGE');
+    expect(await codeOf({ ...lesson, price: 16 })).toBe('PRICE_OUT_OF_RANGE');
   });
 
-  it('ignores inactive listings when suggesting a price', () => {
-    service.registerLesson({
+  it('ignores inactive listings when suggesting a price', async () => {
+    await service.registerLesson({
       educatorId: 'edu-2',
       subject: 'Python',
       level: 'BEGINNER',
@@ -64,7 +68,7 @@ describe('LessonsController create listing', () => {
     });
 
     expect(
-      service.getPriceSuggestion('Python', 'BEGINNER').suggestedPrice,
+      (await service.getPriceSuggestion('Python', 'BEGINNER')).suggestedPrice,
     ).toBe(10);
   });
 
@@ -74,11 +78,13 @@ describe('LessonsController create listing', () => {
     ['durationMinutes', 10],
     ['price', 10.5],
     ['description', 3],
-  ])('rejects an invalid %s', (field, value) => {
-    expect(codeOf({ ...lesson, [field]: value })).toBe('VALIDATION_ERROR');
+  ])('rejects an invalid %s', async (field, value) => {
+    expect(await codeOf({ ...lesson, [field]: value })).toBe(
+      'VALIDATION_ERROR',
+    );
   });
 
-  it('rejects a missing body', () => {
-    expect(codeOf()).toBe('VALIDATION_ERROR');
+  it('rejects a missing body', async () => {
+    expect(await codeOf()).toBe('VALIDATION_ERROR');
   });
 });

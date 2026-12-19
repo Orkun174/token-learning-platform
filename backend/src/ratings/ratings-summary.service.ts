@@ -7,7 +7,9 @@ import type { UserRatingSummary } from './ratings.types';
 
 /**
  * Read-only rating aggregation service kept in a leaf module so LessonsModule
- * can read educator ratings without creating a circular dependency on BookingsModule.
+ * can read educator ratings without creating a circular dependency on
+ * BookingsModule. RatingsService uses it too, so the average is computed in
+ * one place.
  */
 @Injectable()
 export class RatingsSummaryService {
@@ -16,8 +18,8 @@ export class RatingsSummaryService {
     private readonly ratingsRepo: RatingsRepository,
   ) {}
 
-  getUserRatingSummary(userId: string): UserRatingSummary {
-    const received = this.ratingsRepo.listByRatee(userId);
+  async getUserRatingSummary(userId: string): Promise<UserRatingSummary> {
+    const received = await this.ratingsRepo.listByRatee(userId);
     if (received.length === 0) {
       return { userId, ratingAverage: 0, ratingCount: 0 };
     }

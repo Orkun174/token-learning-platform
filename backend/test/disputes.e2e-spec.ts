@@ -8,6 +8,7 @@ import { AuditService } from '../src/audit/audit.service';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { AuthTokenService } from '../src/common/auth/auth-token.service';
 import { LessonsService } from '../src/lessons/lessons.service';
+import { createAdminUser, resetDatabase } from './database';
 
 interface SessionBody {
   accessToken: string;
@@ -28,6 +29,7 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
     lessonsService = moduleFixture.get(LessonsService);
     bookingsService = moduleFixture.get(BookingsService);
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {
@@ -46,7 +48,7 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
     const educator = await signIn('gho_edu_disputes');
     const pupil = await signIn('gho_pupil_disputes');
 
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Databases',
       level: 'INTERMEDIATE',
@@ -183,8 +185,9 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
       userId: 'adm-e2e',
       role: 'ADMIN',
     });
+    await createAdminUser(app, 'adm-e2e');
 
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Networks',
       level: 'INTERMEDIATE',
@@ -284,8 +287,8 @@ describe('Disputes API (e2e, US-13 / #120)', () => {
       .expect(200)
       .expect({ userId: pupil.userId, tokenBalance: 10, heldTokens: 0 });
 
-    expect(auditService.listAll()).toHaveLength(1);
-    expect(auditService.listAll()[0]).toMatchObject({
+    expect(await auditService.listAll()).toHaveLength(1);
+    expect((await auditService.listAll())[0]).toMatchObject({
       action: 'DISPUTE_RESOLVED',
       actorType: 'ADMIN',
       actorId: 'adm-e2e',

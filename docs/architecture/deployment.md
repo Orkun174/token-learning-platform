@@ -62,7 +62,7 @@ flowchart TB
 |---|---|---|---|---|
 | `web` | `nginx:1.27-alpine` with the built web application copied in | 443 and 80 published; 80 redirects to 443 | TLS certificate mounted read-only | `restart: unless-stopped`; starts after `api` is healthy |
 | `api` | Project image built from `backend/Dockerfile` on `node:24-alpine` | 3000, internal only | `uploads` mounted at `/app/uploads` | Health check `GET /api/health`; waits for a healthy `db` |
-| `worker` | Same image as `api`, command `node dist/worker.js` | None | None | `restart: unless-stopped`; waits for a healthy `db` |
+| `worker` | Same image as `api`, command `node dist/worker.js` | None | None | `restart: unless-stopped`; waits for a healthy `db` and `api`, so the migrations are applied first |
 | `db` | `postgres:16-alpine` | 5432, internal only | `pgdata` mounted at `/var/lib/postgresql/data` | Health check `pg_isready` |
 | `mailpit` | `axllent/mailpit` | 8025 (web inbox) on localhost only | None | Only in the `dev` Compose profile |
 
@@ -74,7 +74,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 
 | Variable | Used by | Example | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | api, worker | `postgresql://app:***@db:5432/tokens` | Database connection |
+| `DATABASE_URL` | api, worker | `postgresql://app:***@db:5432/tokens` | Database connection. Users, listings, bookings, the ledger, disputes, ratings, messages and the audit log are stored here (#214). Without it, as in `npm run start:dev` with no database, the data is kept in memory and lost on restart |
 | `JWT_SECRET` | api | (secret) | Signs the access tokens |
 | `JWT_TTL_MINUTES` | api | `60` | Lifetime of an access token |
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID` | api | (from the provider) | OAuth sign-in; Google tokens issued to other applications are rejected. In production `GOOGLE_CLIENT_ID` is required for Google sign-in: without it Google sign-in is turned off (503) and GitHub sign-in still works |
@@ -84,7 +84,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `SMTP_URL` | api, worker | `smtp://mailpit:1025` | Email server |
 | `WELCOME_GRANT_TOKENS` | api | `10` | Welcome balance (FR-06) |
 | `DISPUTE_WINDOW_HOURS` | api, worker | `24` | Hours after the lesson end until `disputeDeadline` (BR-08). Decimals are allowed, for example `0.05` (3 minutes) for a demo; empty keeps 24 |
-| `AUTO_COMPLETE_INTERVAL_SECONDS` | api | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `api` while bookings are kept in memory and moves to `worker` with the PostgreSQL store |
+| `AUTO_COMPLETE_INTERVAL_SECONDS` | worker | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `worker` when `DATABASE_URL` is set, and in `api` only when the data is kept in memory |
 | `REPEAT_LESSON_LIMIT` | api | `3` | Lessons a pupil can book with the same educator within the window (BR-12) |
 | `REPEAT_LESSON_WINDOW_DAYS` | api | `30` | Length of the repeat-lesson window in days (BR-12) |
 | `PUBLIC_BASE_URL` | api, worker | `https://localhost` | Links in emails |
@@ -93,7 +93,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 
 1. Copy `.env.example` to `.env` and fill in the secrets.
 2. Run `docker compose up -d` (add `--profile dev` for the email stub).
-3. Compose starts `db` first, then `api` and `worker` when `db` is healthy, and then `web`.
+3. Compose starts `db` first, then `api` when `db` is healthy, then `worker` and `web` when `api` is healthy.
 4. The `api` container applies the database migrations (`prisma migrate deploy`) before it starts listening, so a fresh database is ready without manual steps.
 
 This is the single command required by NFR-20. Backups are taken with `pg_dump` from the `db` container; the `pgdata` and `uploads` volumes keep the data when containers are recreated. The backup, restore and recovery commands are in the [operations runbook](../operations.md).

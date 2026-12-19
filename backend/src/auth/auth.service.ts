@@ -1,8 +1,18 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { AuthTokenService, UserRole } from '../common/auth/auth-token.service';
 import { ProblemException } from '../common/problem.exception';
+import {
+  InMemoryUnitOfWork,
+  UNIT_OF_WORK,
+  type UnitOfWork,
+} from '../database/unit-of-work';
 import { WalletService } from '../wallet/wallet.service';
 import { AuthProvider, ProviderVerifier } from './provider-verifier';
+import {
+  InMemoryUsersRepository,
+  USERS_REPOSITORY,
+  type UsersRepository,
+} from './users.repository';
 
 export type { AuthProvider } from './provider-verifier';
 
@@ -19,26 +29,23 @@ export interface AuthSession {
   isNewUser: boolean;
 }
 
-interface UserRecord {
-  id: string;
-  provider: AuthProvider;
-  providerSubject: string;
-  role: UserRole;
-  createdAt: string;
-}
-
 const VALID_PROVIDERS: ReadonlySet<string> = new Set(['google', 'github']);
 
 @Injectable()
 export class AuthService {
-  private readonly usersByIdentity = new Map<string, UserRecord>();
-  private userCounter = 0;
+  private readonly usersRepo: UsersRepository;
+  private readonly unitOfWork: UnitOfWork;
 
   constructor(
     private readonly authTokenService: AuthTokenService,
     private readonly walletService: WalletService,
     private readonly providerVerifier: ProviderVerifier,
-  ) {}
+    @Optional() @Inject(USERS_REPOSITORY) usersRepo?: UsersRepository,
+    @Optional() @Inject(UNIT_OF_WORK) unitOfWork?: UnitOfWork,
+  ) {
+    this.usersRepo = usersRepo ?? new InMemoryUsersRepository();
+    this.unitOfWork = unitOfWork ?? new InMemoryUnitOfWork();
+  }
 
   /**
    * US-01 (T-01, T-02) and US-03: verify the OAuth provider token with the
@@ -67,24 +74,24 @@ export class AuthService {
       body.token.trim(),
     );
 
-    // The lookup and the insert run without an await in between, so two
-    // parallel first sign-ins of the same account cannot create two users.
-    const identityKey = `${identity.provider}:${identity.subject}`;
-    let user = this.usersByIdentity.get(identityKey);
+    // The user, their wallet and the welcome grant are saved together. A
+    // parallel first sign-in of the same account finds the user created by
+    // the other request, and `welcome:{userId}` stops a second grant (US-03).
+    let user = await this.usersRepo.findByIdentity(identity);
     let isNewUser = false;
 
     if (!user) {
-      this.userCounter += 1;
-      user = {
-        id: `usr-${this.userCounter}`,
-        provider: identity.provider,
-        providerSubject: identity.subject,
-        role: 'USER',
-        createdAt: new Date().toISOString(),
-      };
-      this.usersByIdentity.set(identityKey, user);
-      const grant = this.walletService.grantWelcomeBalance(user.id);
-      isNewUser = grant.granted;
+      const result = await this.unitOfWork.run(async () => {
+        const { user: saved, created } =
+          await this.usersRepo.createIfAbsent(identity);
+        if (!created) {
+          return { saved, granted: false };
+        }
+        const grant = await this.walletService.grantWelcomeBalance(saved.id);
+        return { saved, granted: grant.granted };
+      });
+      user = result.saved;
+      isNewUser = result.granted;
     }
 
     const accessToken = this.authTokenService.sign({

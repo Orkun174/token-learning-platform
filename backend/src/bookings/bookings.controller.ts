@@ -28,12 +28,12 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   @Get()
-  listBookings(
+  async listBookings(
     @CurrentUser() user: AuthenticatedUser,
     @Query('status') rawStatus?: unknown,
-  ): Booking[] {
+  ): Promise<Booking[]> {
     if (rawStatus === undefined) {
-      return this.bookingsService.listBookings(user.userId);
+      return await this.bookingsService.listBookings(user.userId);
     }
 
     if (typeof rawStatus !== 'string') {
@@ -67,19 +67,19 @@ export class BookingsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  createBooking(
+  async createBooking(
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: NewBookingDto,
-  ): Booking {
-    return this.bookingsService.createBooking(user.userId, body);
+  ): Promise<Booking> {
+    return await this.bookingsService.createBooking(user.userId, body);
   }
 
   @Get(':bookingId')
-  getBooking(
+  async getBooking(
     @CurrentUser() user: AuthenticatedUser,
     @Param('bookingId') bookingId: string,
-  ): Booking {
-    return this.bookingsService.getBooking(user.userId, bookingId);
+  ): Promise<Booking> {
+    return await this.bookingsService.getBooking(user.userId, bookingId);
   }
 
   @Post(':bookingId/confirm')

@@ -30,7 +30,7 @@ export class MessagesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('bookingId') bookingId: string,
     @Query('limit') rawLimit?: unknown,
-  ): Message[] {
+  ): Promise<Message[]> {
     return this.messagesService.listMessages(
       user.userId,
       bookingId,
@@ -44,7 +44,7 @@ export class MessagesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('bookingId') bookingId: string,
     @Body() body: NewMessageDto,
-  ): Message {
+  ): Promise<Message> {
     return this.messagesService.sendMessage(user.userId, bookingId, body);
   }
 

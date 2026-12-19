@@ -30,13 +30,13 @@ export class AdminDisputesController {
 
   /** US-14: `GET /admin/disputes` (listDisputes in openapi.yaml). */
   @Get()
-  listDisputes(
+  async listDisputes(
     @Query('status') rawStatus?: unknown,
     @Query('limit') rawLimit?: unknown,
-  ): Dispute[] {
+  ): Promise<Dispute[]> {
     const status = this.parseStatus(rawStatus);
     const limit = this.parseLimit(rawLimit);
-    return this.disputesService.listDisputes({ status, limit });
+    return await this.disputesService.listDisputes({ status, limit });
   }
 
   /** US-14: `POST /admin/disputes/{disputeId}/resolution` (resolveDispute in openapi.yaml). */

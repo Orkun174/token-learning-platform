@@ -1,6 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
-import { LedgerStore } from './ledger.store';
+import { LEDGER_REPOSITORY, type LedgerRepository } from './ledger.repository';
 import {
   LedgerEntryDto,
   LedgerTransactionRecord,
@@ -14,10 +14,12 @@ export const MAX_TRANSACTIONS_LIMIT = 100;
 
 @Injectable()
 export class WalletService {
-  constructor(private readonly ledgerStore: LedgerStore) {}
+  constructor(
+    @Inject(LEDGER_REPOSITORY) private readonly ledgerStore: LedgerRepository,
+  ) {}
 
   /** US-04 (T-04): Derive tokenBalance and heldTokens from the ledger. */
-  getBalance(userId: string): WalletBalance {
+  getBalance(userId: string): Promise<WalletBalance> {
     return this.ledgerStore.getBalance(userId);
   }
 
@@ -25,12 +27,12 @@ export class WalletService {
    * US-03 (T-06): Grant WELCOME_GRANT once from the platform account.
    * Idempotent via uniqueKey `welcome:{userId}` so repeated sign-ins grant nothing.
    */
-  grantWelcomeBalance(
+  async grantWelcomeBalance(
     userId: string,
     amount = DEFAULT_WELCOME_GRANT_TOKENS,
-  ): { granted: boolean; transaction: LedgerTransactionRecord } {
-    const userWallet = this.ledgerStore.ensureUserWallet(userId);
-    const result = this.ledgerStore.recordTransaction({
+  ): Promise<{ granted: boolean; transaction: LedgerTransactionRecord }> {
+    const userWallet = await this.ledgerStore.ensureUserWallet(userId);
+    const result = await this.ledgerStore.recordTransaction({
       type: 'WELCOME_GRANT',
       uniqueKey: `welcome:${userId}`,
       bookingId: null,
@@ -57,13 +59,13 @@ export class WalletService {
    * Idempotent via uniqueKey `refund:{bookingId}`: a repeated call records
    * nothing and returns `refunded: false`.
    */
-  refundEscrow(
+  async refundEscrow(
     pupilId: string,
     bookingId: string,
     tokenCost: number,
-  ): { refunded: boolean; transaction: LedgerTransactionRecord } {
-    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
-    const result = this.ledgerStore.recordTransaction({
+  ): Promise<{ refunded: boolean; transaction: LedgerTransactionRecord }> {
+    const pupilWallet = await this.ledgerStore.ensureUserWallet(pupilId);
+    const result = await this.ledgerStore.recordTransaction({
       type: 'ESCROW_REFUND',
       uniqueKey: `refund:${bookingId}`,
       bookingId,
@@ -88,13 +90,13 @@ export class WalletService {
    * US-10 (T-17): Move pupil tokens from AVAILABLE to HELD in a single balanced transaction.
    * Idempotent via uniqueKey `hold:{bookingId}`.
    */
-  holdEscrow(
+  async holdEscrow(
     pupilId: string,
     bookingId: string,
     tokenCost: number,
-  ): LedgerTransactionRecord {
-    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
-    const result = this.ledgerStore.recordTransaction({
+  ): Promise<LedgerTransactionRecord> {
+    const pupilWallet = await this.ledgerStore.ensureUserWallet(pupilId);
+    const result = await this.ledgerStore.recordTransaction({
       type: 'ESCROW_HOLD',
       uniqueKey: `hold:${bookingId}`,
       bookingId,
@@ -121,15 +123,15 @@ export class WalletService {
    * Idempotent via uniqueKey `release:{bookingId}`: a repeated call records
    * nothing and returns `released: false`.
    */
-  releaseEscrow(
+  async releaseEscrow(
     pupilId: string,
     educatorId: string,
     bookingId: string,
     tokenCost: number,
-  ): { released: boolean; transaction: LedgerTransactionRecord } {
-    const pupilWallet = this.ledgerStore.ensureUserWallet(pupilId);
-    const educatorWallet = this.ledgerStore.ensureUserWallet(educatorId);
-    const result = this.ledgerStore.recordTransaction({
+  ): Promise<{ released: boolean; transaction: LedgerTransactionRecord }> {
+    const pupilWallet = await this.ledgerStore.ensureUserWallet(pupilId);
+    const educatorWallet = await this.ledgerStore.ensureUserWallet(educatorId);
+    const result = await this.ledgerStore.recordTransaction({
       type: 'ESCROW_RELEASE',
       uniqueKey: `release:${bookingId}`,
       bookingId,
@@ -153,10 +155,10 @@ export class WalletService {
   /**
    * US-05 (T-29, T-30): List ledger entries newest first with a validated limit (1–100).
    */
-  listTransactions(
+  async listTransactions(
     userId: string,
     limit = DEFAULT_TRANSACTIONS_LIMIT,
-  ): LedgerEntryDto[] {
+  ): Promise<LedgerEntryDto[]> {
     if (
       !Number.isInteger(limit) ||
       limit < MIN_TRANSACTIONS_LIMIT ||

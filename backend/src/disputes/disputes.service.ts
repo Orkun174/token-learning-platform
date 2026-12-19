@@ -3,6 +3,11 @@ import { AuditService } from '../audit/audit.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { ProblemException } from '../common/problem.exception';
 import {
+  InMemoryUnitOfWork,
+  UNIT_OF_WORK,
+  type UnitOfWork,
+} from '../database/unit-of-work';
+import {
   DISPUTES_REPOSITORY,
   type DisputesRepository,
 } from './disputes.repository';
@@ -40,6 +45,9 @@ export class DisputesService {
     private readonly disputesRepo: DisputesRepository,
     @Optional()
     private readonly auditService?: AuditService,
+    @Optional()
+    @Inject(UNIT_OF_WORK)
+    private readonly unitOfWork: UnitOfWork = new InMemoryUnitOfWork(),
   ) {}
 
   async openDispute(
@@ -76,30 +84,32 @@ export class DisputesService {
       );
     }
 
-    await this.bookingsService.markDisputed(pupilId, bookingId, now);
-
     const trimmedDetails =
       details !== undefined && details.trim().length > 0
         ? details.trim()
         : undefined;
 
-    return this.disputesRepo.save({
-      bookingId,
-      reason: reason as DisputeReason,
-      status: 'OPEN',
-      ...(trimmedDetails !== undefined ? { details: trimmedDetails } : {}),
-      resolution: null,
-      createdAt: now.toISOString(),
-      resolvedAt: null,
+    // The booking change and the new dispute are saved together or not at all.
+    return this.unitOfWork.run(async () => {
+      await this.bookingsService.markDisputed(pupilId, bookingId, now);
+      return this.disputesRepo.save({
+        bookingId,
+        reason: reason as DisputeReason,
+        status: 'OPEN',
+        ...(trimmedDetails !== undefined ? { details: trimmedDetails } : {}),
+        resolution: null,
+        createdAt: now.toISOString(),
+        resolvedAt: null,
+      });
     });
   }
 
   /**
    * Lists disputes oldest first for administrator review (`GET /admin/disputes`).
    */
-  listDisputes(
+  async listDisputes(
     filters: { status?: DisputeStatus; limit?: number } = {},
-  ): Dispute[] {
+  ): Promise<Dispute[]> {
     const limit = filters.limit ?? DEFAULT_DISPUTES_LIMIT;
     if (
       !Number.isInteger(limit) ||
@@ -114,28 +124,15 @@ export class DisputesService {
       );
     }
 
-    const filtered = this.disputesRepo
-      .listAll()
-      .filter(
-        (dispute) =>
-          filters.status === undefined || dispute.status === filters.status,
-      );
-
-    filtered.sort((a, b) => {
-      const diff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-      if (diff !== 0) {
-        return diff;
-      }
-      return a.id.localeCompare(b.id);
-    });
-
-    return filtered.slice(0, limit);
+    return this.disputesRepo.list({ status: filters.status, limit });
   }
 
   /**
    * US-14 (T-31, T-32, FR-21): Resolves an OPEN dispute by refunding the pupil
    * or paying the educator via a compensating ledger entry and recording an
-   * audit log entry. Serialized per disputeId so double clicks cannot pay twice.
+   * audit log entry. Serialized per disputeId so double clicks cannot pay twice;
+   * with PostgreSQL the dispute row is also locked, and the booking, the ledger
+   * entry, the dispute and the audit entry are saved in one transaction.
    */
   async resolveDispute(
     adminId: string,
@@ -181,61 +178,66 @@ export class DisputesService {
     const trimmedNote =
       note !== undefined && note.trim().length > 0 ? note.trim() : undefined;
 
-    return this.withDisputeLock(disputeId, async () => {
-      const dispute = this.disputesRepo.findById(disputeId);
-      if (!dispute) {
-        throw new ProblemException(
-          HttpStatus.NOT_FOUND,
-          'Not found',
-          'NOT_FOUND',
-          `Dispute ${disputeId} was not found`,
+    return this.withDisputeLock(disputeId, () =>
+      this.unitOfWork.run(async () => {
+        const dispute = await this.disputesRepo.findByIdForUpdate(disputeId);
+        if (!dispute) {
+          throw new ProblemException(
+            HttpStatus.NOT_FOUND,
+            'Not found',
+            'NOT_FOUND',
+            `Dispute ${disputeId} was not found`,
+          );
+        }
+
+        if (dispute.status !== 'OPEN') {
+          throw new ProblemException(
+            HttpStatus.CONFLICT,
+            'Dispute already resolved',
+            'DISPUTE_ALREADY_RESOLVED',
+            'This dispute has already been resolved',
+          );
+        }
+
+        await this.bookingsService.resolveDisputedBooking(
+          dispute.bookingId,
+          validatedDecision,
         );
-      }
 
-      if (dispute.status !== 'OPEN') {
-        throw new ProblemException(
-          HttpStatus.CONFLICT,
-          'Dispute already resolved',
-          'DISPUTE_ALREADY_RESOLVED',
-          'This dispute has already been resolved',
+        const nextDisputeStatus: DisputeStatus =
+          validatedDecision === 'RESOLVED_RELEASE'
+            ? 'RESOLVED_RELEASE'
+            : 'RESOLVED_REFUND';
+
+        const resolvedAt = now.toISOString();
+        const updated = await this.disputesRepo.update(
+          {
+            ...dispute,
+            status: nextDisputeStatus,
+            resolution: {
+              decision: validatedDecision,
+              ...(trimmedNote !== undefined ? { note: trimmedNote } : {}),
+            },
+            resolvedAt,
+          },
+          adminId,
         );
-      }
 
-      await this.bookingsService.resolveDisputedBooking(
-        dispute.bookingId,
-        validatedDecision,
-      );
+        await this.auditService?.record({
+          action: 'DISPUTE_RESOLVED',
+          actorType: 'ADMIN',
+          actorId: adminId,
+          targetType: 'DISPUTE',
+          targetId: updated.id,
+          details: trimmedNote
+            ? `decision=${validatedDecision}; bookingId=${updated.bookingId}; note=${trimmedNote}`
+            : `decision=${validatedDecision}; bookingId=${updated.bookingId}`,
+          createdAt: resolvedAt,
+        });
 
-      const nextDisputeStatus: DisputeStatus =
-        validatedDecision === 'RESOLVED_RELEASE'
-          ? 'RESOLVED_RELEASE'
-          : 'RESOLVED_REFUND';
-
-      const resolvedAt = now.toISOString();
-      const updated = this.disputesRepo.update({
-        ...dispute,
-        status: nextDisputeStatus,
-        resolution: {
-          decision: validatedDecision,
-          ...(trimmedNote !== undefined ? { note: trimmedNote } : {}),
-        },
-        resolvedAt,
-      });
-
-      this.auditService?.record({
-        action: 'DISPUTE_RESOLVED',
-        actorType: 'ADMIN',
-        actorId: adminId,
-        targetType: 'DISPUTE',
-        targetId: updated.id,
-        details: trimmedNote
-          ? `decision=${validatedDecision}; bookingId=${updated.bookingId}; note=${trimmedNote}`
-          : `decision=${validatedDecision}; bookingId=${updated.bookingId}`,
-        createdAt: resolvedAt,
-      });
-
-      return updated;
-    });
+        return updated;
+      }),
+    );
   }
 
   private withDisputeLock<T>(

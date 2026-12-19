@@ -7,10 +7,13 @@ import { WalletService } from '../wallet/wallet.service';
 import { InMemoryRatingsRepository } from './ratings.repository';
 import { RatingsService } from './ratings.service';
 
-function expectProblem(fn: () => unknown, problem: Record<string, unknown>) {
+async function expectProblem(
+  fn: () => unknown,
+  problem: Record<string, unknown>,
+): Promise<void> {
   let thrown: unknown;
   try {
-    fn();
+    await fn();
   } catch (err) {
     thrown = err;
   }
@@ -30,7 +33,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
   const slotStart = '2099-12-20T10:00:00.000Z';
   const afterDisputeWindow = new Date('2099-12-22T12:00:00.000Z');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
@@ -39,7 +42,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
       new InMemoryRatingsRepository(),
     );
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId,
       subject: 'Linear Algebra',
@@ -47,15 +50,15 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
       durationMinutes: 60,
       price: 5,
     });
-    walletService.grantWelcomeBalance(pupilId, 20);
-    walletService.grantWelcomeBalance(otherPupilId, 20);
+    await walletService.grantWelcomeBalance(pupilId, 20);
+    await walletService.grantWelcomeBalance(otherPupilId, 20);
   });
 
   async function createCompletedBooking(
     bookingPupilId: string,
     startsAt: string,
   ) {
-    const created = bookingsService.createBooking(bookingPupilId, {
+    const created = await bookingsService.createBooking(bookingPupilId, {
       lessonId: 'lsn-1',
       startsAt,
     });
@@ -71,13 +74,13 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
       '2099-12-20T12:00:00.000Z',
     );
 
-    expect(ratingsService.getUserRatingSummary(educatorId)).toEqual({
+    expect(await ratingsService.getUserRatingSummary(educatorId)).toEqual({
       userId: educatorId,
       ratingAverage: 0,
       ratingCount: 0,
     });
 
-    const pupilRating = ratingsService.rateBooking(pupilId, booking1.id, {
+    const pupilRating = await ratingsService.rateBooking(pupilId, booking1.id, {
       score: 5,
       comment: '  Clear explanation  ',
     });
@@ -89,9 +92,13 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
       comment: 'Clear explanation',
     });
 
-    const educatorRating = ratingsService.rateBooking(educatorId, booking1.id, {
-      score: 4,
-    });
+    const educatorRating = await ratingsService.rateBooking(
+      educatorId,
+      booking1.id,
+      {
+        score: 4,
+      },
+    );
     expect(educatorRating).toMatchObject({
       bookingId: booking1.id,
       raterId: educatorId,
@@ -100,14 +107,14 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
     });
     expect(educatorRating.comment).toBeUndefined();
 
-    ratingsService.rateBooking(otherPupilId, booking2.id, { score: 4 });
+    await ratingsService.rateBooking(otherPupilId, booking2.id, { score: 4 });
 
-    expect(ratingsService.getUserRatingSummary(educatorId)).toEqual({
+    expect(await ratingsService.getUserRatingSummary(educatorId)).toEqual({
       userId: educatorId,
       ratingAverage: 4.5,
       ratingCount: 2,
     });
-    expect(ratingsService.getUserRatingSummary(pupilId)).toEqual({
+    expect(await ratingsService.getUserRatingSummary(pupilId)).toEqual({
       userId: pupilId,
       ratingAverage: 4,
       ratingCount: 1,
@@ -115,12 +122,12 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
   });
 
   it('rejects rating an incomplete lesson with 409 INVALID_STATUS_TRANSITION', async () => {
-    const pending = bookingsService.createBooking(pupilId, {
+    const pending = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt: slotStart,
     });
 
-    expectProblem(
+    await expectProblem(
       () => ratingsService.rateBooking(pupilId, pending.id, { score: 5 }),
       {
         status: HttpStatus.CONFLICT,
@@ -129,7 +136,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
     );
 
     await bookingsService.confirmBooking(educatorId, pending.id);
-    expectProblem(
+    await expectProblem(
       () => ratingsService.rateBooking(pupilId, pending.id, { score: 5 }),
       {
         status: HttpStatus.CONFLICT,
@@ -140,9 +147,9 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
 
   it('rejects duplicate rating by the same user with 409 ALREADY_RATED', async () => {
     const completed = await createCompletedBooking(pupilId, slotStart);
-    ratingsService.rateBooking(pupilId, completed.id, { score: 5 });
+    await ratingsService.rateBooking(pupilId, completed.id, { score: 5 });
 
-    expectProblem(
+    await expectProblem(
       () => ratingsService.rateBooking(pupilId, completed.id, { score: 3 }),
       {
         status: HttpStatus.CONFLICT,
@@ -154,7 +161,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
   it('rejects non-participants (403) and unknown bookings (404)', async () => {
     const completed = await createCompletedBooking(pupilId, slotStart);
 
-    expectProblem(
+    await expectProblem(
       () =>
         ratingsService.rateBooking(otherPupilId, completed.id, { score: 5 }),
       {
@@ -162,7 +169,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
         code: 'FORBIDDEN',
       },
     );
-    expectProblem(
+    await expectProblem(
       () => ratingsService.rateBooking(pupilId, 'bkg-missing', { score: 5 }),
       {
         status: HttpStatus.NOT_FOUND,
@@ -183,7 +190,7 @@ describe('RatingsService (US-17 / T-27, T-28)', () => {
       { score: '5' },
       { score: 5, comment: 123 },
     ]) {
-      expectProblem(
+      await expectProblem(
         () =>
           ratingsService.rateBooking(
             pupilId,

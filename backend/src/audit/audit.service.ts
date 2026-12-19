@@ -12,11 +12,11 @@ export class AuditService {
     private readonly auditRepo: AuditLogRepository,
   ) {}
 
-  record(input: CreateAuditLogInput): AuditLogEntry {
+  record(input: CreateAuditLogInput): Promise<AuditLogEntry> {
     return this.auditRepo.append(input);
   }
 
-  listAll(): AuditLogEntry[] {
+  listAll(): Promise<AuditLogEntry[]> {
     return this.auditRepo.listAll();
   }
 }

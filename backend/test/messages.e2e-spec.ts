@@ -5,6 +5,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { LessonsService } from '../src/lessons/lessons.service';
+import { resetDatabase } from './database';
 
 interface SessionBody {
   accessToken: string;
@@ -22,6 +23,7 @@ describe('Booking Messages API (e2e, US-20 / #129)', () => {
     app = configureApp(mod.createNestApplication());
     lessonsService = mod.get(LessonsService);
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {
@@ -41,7 +43,7 @@ describe('Booking Messages API (e2e, US-20 / #129)', () => {
     const pupil = await signIn('gho_pupil_msg');
     const out = await signIn('gho_outsider_msg');
 
-    const lsn = lessonsService.registerLesson({
+    const lsn = await lessonsService.registerLesson({
       educatorId: edu.userId,
       subject: 'Algorithms',
       level: 'INTERMEDIATE',

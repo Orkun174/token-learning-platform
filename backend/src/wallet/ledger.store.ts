@@ -1,5 +1,15 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import { ProblemException } from '../common/problem.exception';
+import { Injectable } from '@nestjs/common';
+import {
+  AccountSums,
+  LedgerRepository,
+  PLATFORM_WALLET_ID,
+  addToSums,
+  assertBalancedTransaction,
+  assertNonNegative,
+  deltasByWallet,
+  toLedgerEntryDto,
+  unknownWallet,
+} from './ledger.repository';
 import {
   LedgerEntryDto,
   LedgerEntryLine,
@@ -10,10 +20,12 @@ import {
   WalletRecord,
 } from './wallet.types';
 
-export const PLATFORM_WALLET_ID = 'wlt-platform';
+export { PLATFORM_WALLET_ID } from './ledger.repository';
 
 /**
- * Append-only double-entry ledger store following ADR-04 and docs/architecture/data-model.md.
+ * In-memory implementation of the append-only double-entry ledger (ADR-04),
+ * used when `DATABASE_URL` is not set and by the unit tests.
+ * `PrismaLedgerRepository` is the PostgreSQL implementation.
  *
  * Invariants enforced on every write:
  * - Every transaction's entries sum to 0 (BR-04).
@@ -23,7 +35,7 @@ export const PLATFORM_WALLET_ID = 'wlt-platform';
  * - Balances are always derived from ledger entries (BR-03, NFR-07).
  */
 @Injectable()
-export class LedgerStore {
+export class LedgerStore implements LedgerRepository {
   private readonly walletsById = new Map<string, WalletRecord>();
   private readonly walletIdByUserId = new Map<string, string>();
   private readonly transactionsByUniqueKey = new Map<
@@ -46,7 +58,11 @@ export class LedgerStore {
     return PLATFORM_WALLET_ID;
   }
 
-  ensureUserWallet(userId: string): WalletRecord {
+  ensureUserWallet(userId: string): Promise<WalletRecord> {
+    return Promise.resolve(this.ensureUserWalletSync(userId));
+  }
+
+  private ensureUserWalletSync(userId: string): WalletRecord {
     const existingId = this.walletIdByUserId.get(userId);
     if (existingId) {
       return this.walletsById.get(existingId)!;
@@ -62,88 +78,39 @@ export class LedgerStore {
     return wallet;
   }
 
-  recordTransaction(input: RecordTransactionInput): RecordTransactionResult {
+  recordTransaction(
+    input: RecordTransactionInput,
+  ): Promise<RecordTransactionResult> {
+    try {
+      return Promise.resolve(this.recordTransactionSync(input));
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  private recordTransactionSync(
+    input: RecordTransactionInput,
+  ): RecordTransactionResult {
     const existing = this.transactionsByUniqueKey.get(input.uniqueKey);
     if (existing) {
       return { applied: false, transaction: existing };
     }
 
-    if (input.entries.length < 2) {
-      throw new ProblemException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'Unbalanced ledger transaction',
-        'LEDGER_UNBALANCED',
-        'A ledger transaction must contain at least two entries',
-      );
-    }
-
-    let sum = 0;
+    assertBalancedTransaction(input);
     for (const entry of input.entries) {
-      if (!Number.isInteger(entry.amount) || entry.amount === 0) {
-        throw new ProblemException(
-          HttpStatus.BAD_REQUEST,
-          'Invalid ledger entry amount',
-          'VALIDATION_ERROR',
-          'Ledger entry amounts must be non-zero integers',
-        );
-      }
       if (!this.walletsById.has(entry.walletId)) {
-        throw new ProblemException(
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          'Unknown wallet',
-          'WALLET_NOT_FOUND',
-          `Wallet ${entry.walletId} does not exist`,
-        );
+        throw unknownWallet(entry.walletId);
       }
-      sum += entry.amount;
-    }
-
-    if (sum !== 0) {
-      throw new ProblemException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'Unbalanced ledger transaction',
-        'LEDGER_UNBALANCED',
-        'Ledger transaction entries must sum to zero',
-      );
     }
 
     // Check non-negative balance constraint for every affected USER wallet (BR-02).
-    const deltasByWallet = new Map<
-      string,
-      { available: number; held: number }
-    >();
-    for (const entry of input.entries) {
-      const wallet = this.walletsById.get(entry.walletId)!;
-      if (wallet.kind !== 'USER') {
-        continue;
-      }
-      const delta = deltasByWallet.get(wallet.id) ?? { available: 0, held: 0 };
-      if (entry.account === 'AVAILABLE') {
-        delta.available += entry.amount;
-      } else {
-        delta.held += entry.amount;
-      }
-      deltasByWallet.set(wallet.id, delta);
-    }
-
-    for (const [walletId, delta] of deltasByWallet.entries()) {
-      const current = this.computeWalletSums(walletId);
-      if (current.available + delta.available < 0) {
-        throw new ProblemException(
-          HttpStatus.CONFLICT,
-          'Insufficient tokens',
-          'INSUFFICIENT_TOKENS',
-          'Available token balance cannot become negative',
-        );
-      }
-      if (current.held + delta.held < 0) {
-        throw new ProblemException(
-          HttpStatus.CONFLICT,
-          'Insufficient held tokens',
-          'INSUFFICIENT_HELD_TOKENS',
-          'Held token balance cannot become negative',
-        );
-      }
+    const userWalletIds = new Set(
+      input.entries
+        .map((entry) => entry.walletId)
+        .filter((id) => this.walletsById.get(id)?.kind === 'USER'),
+    );
+    for (const [walletId, delta] of deltasByWallet(input, userWalletIds)) {
+      assertNonNegative(this.computeWalletSums(walletId), delta);
     }
 
     this.sequence += 1;
@@ -176,88 +143,52 @@ export class LedgerStore {
     return { applied: true, transaction: record };
   }
 
-  getBalance(userId: string): WalletBalance {
+  getBalance(userId: string): Promise<WalletBalance> {
     const walletId = this.walletIdByUserId.get(userId);
     if (!walletId) {
-      return { userId, tokenBalance: 0, heldTokens: 0 };
+      return Promise.resolve({ userId, tokenBalance: 0, heldTokens: 0 });
     }
     const sums = this.computeWalletSums(walletId);
-    return {
+    return Promise.resolve({
       userId,
       tokenBalance: sums.available,
       heldTokens: sums.held,
-    };
+    });
   }
 
-  listUserTransactions(userId: string, limit: number): LedgerEntryDto[] {
+  listUserTransactions(
+    userId: string,
+    limit: number,
+  ): Promise<LedgerEntryDto[]> {
     const walletId = this.walletIdByUserId.get(userId);
     if (!walletId) {
-      return [];
+      return Promise.resolve([]);
     }
 
-    const userEntries: Array<{
-      dto: LedgerEntryDto;
-      createdAtMs: number;
-      sequence: number;
-    }> = [];
-
-    for (const tx of this.transactions) {
-      const walletLines = tx.entries.filter((e) => e.walletId === walletId);
-      if (walletLines.length === 0) {
-        continue;
-      }
-
-      // Represent the user-facing available balance movement when present
-      // (e.g. ESCROW_HOLD shows -10 for the pupil, matching openapi.yaml);
-      // fall back to HELD movement when only HELD was touched.
-      const availableLines = walletLines.filter(
-        (e) => e.account === 'AVAILABLE',
-      );
-      const selectedLines =
-        availableLines.length > 0 ? availableLines : walletLines;
-      const amount = selectedLines.reduce((acc, line) => acc + line.amount, 0);
-
-      userEntries.push({
-        dto: {
-          id: tx.id,
-          type: tx.type,
-          amount,
-          bookingId: tx.bookingId,
-          createdAt: tx.createdAt,
-        },
-        createdAtMs: Date.parse(tx.createdAt),
-        sequence: tx.sequence,
-      });
-    }
-
-    userEntries.sort((a, b) => {
-      if (b.createdAtMs !== a.createdAtMs) {
-        return b.createdAtMs - a.createdAtMs;
-      }
-      return b.sequence - a.sequence;
+    const userTransactions = this.transactions.filter((tx) =>
+      tx.entries.some((e) => e.walletId === walletId),
+    );
+    userTransactions.sort((a, b) => {
+      const byTime = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      return byTime !== 0 ? byTime : b.sequence - a.sequence;
     });
 
-    return userEntries.slice(0, limit).map((item) => item.dto);
+    return Promise.resolve(
+      userTransactions
+        .slice(0, limit)
+        .map((tx) => toLedgerEntryDto(tx, walletId)),
+    );
   }
 
-  private computeWalletSums(walletId: string): {
-    available: number;
-    held: number;
-  } {
-    let available = 0;
-    let held = 0;
+  private computeWalletSums(walletId: string): AccountSums {
+    const sums: AccountSums = { available: 0, held: 0 };
     for (const tx of this.transactions) {
       for (const entry of tx.entries) {
-        if (entry.walletId !== walletId) {
-          continue;
-        }
-        if (entry.account === 'AVAILABLE') {
-          available += entry.amount;
-        } else {
-          held += entry.amount;
+        if (entry.walletId === walletId) {
+          addToSums(sums, entry.account, entry.amount);
         }
       }
     }
-    return { available, held };
+    return sums;
   }
 }

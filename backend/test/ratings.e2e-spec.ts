@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { LessonsService } from '../src/lessons/lessons.service';
+import { resetDatabase } from './database';
 
 interface SessionBody {
   accessToken: string;
@@ -26,6 +27,7 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
     lessonsService = moduleFixture.get(LessonsService);
     bookingsService = moduleFixture.get(BookingsService);
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {
@@ -45,7 +47,7 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
     const pupil = await signIn('gho_pupil_ratings');
     const outsider = await signIn('gho_outsider_ratings');
 
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Operating Systems',
       level: 'INTERMEDIATE',
@@ -150,7 +152,7 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
       );
 
     // Rated educator now appears in GET /api/lessons with educatorRating and minRating filter
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       educatorId: outsider.userId,
       subject: 'Operating Systems',
       level: 'INTERMEDIATE',

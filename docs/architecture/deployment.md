@@ -85,6 +85,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `AUTO_COMPLETE_INTERVAL_SECONDS` | worker | `60` | How often the US-12 job completes lessons whose `disputeDeadline` has passed and releases the escrow; `0` turns it off. It runs in `worker` when `DATABASE_URL` is set, and in `api` only when the data is kept in memory |
 | `REPEAT_LESSON_LIMIT` | api | `3` | Lessons a pupil can book with the same educator within the window (BR-12) |
 | `REPEAT_LESSON_WINDOW_DAYS` | api | `30` | Length of the repeat-lesson window in days (BR-12) |
+| `AVAILABILITY_TIME_ZONE` | api | `Europe/Istanbul` | The one time zone in which weekly availability ("Monday 18:00") is read by the lesson search (#199). An unknown name falls back to `Europe/Istanbul` |
 | `PUBLIC_BASE_URL` | api, worker | `https://localhost` | Links in emails. Not read yet (US-16) |
 
 ## 4. Start-up

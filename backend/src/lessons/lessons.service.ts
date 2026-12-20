@@ -1,6 +1,16 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  InMemoryUsersRepository,
+  USERS_REPOSITORY,
+  type UsersRepository,
+} from '../users/users.repository';
 import { ProblemException } from '../common/problem.exception';
 import { RatingsSummaryService } from '../ratings/ratings-summary.service';
+import {
+  availabilityTimeZone,
+  isAvailableIn,
+  searchWindow,
+} from './availability-window';
 import {
   InMemoryLessonsRepository,
   LESSONS_REPOSITORY,
@@ -54,6 +64,9 @@ export interface LessonSearchFilters {
   level?: LessonLevel;
   maxPrice?: number;
   minRating?: number;
+  /** Only educators available in this time range (the weekly availability, #199). */
+  from?: Date;
+  to?: Date;
 }
 
 /**
@@ -63,13 +76,16 @@ export interface LessonSearchFilters {
 @Injectable()
 export class LessonsService {
   private readonly lessonsRepo: LessonsRepository;
+  private readonly usersRepo: UsersRepository;
 
   constructor(
     @Optional()
     private readonly ratingsSummary?: RatingsSummaryService,
     @Optional() @Inject(LESSONS_REPOSITORY) lessonsRepo?: LessonsRepository,
+    @Optional() @Inject(USERS_REPOSITORY) usersRepo?: UsersRepository,
   ) {
     this.lessonsRepo = lessonsRepo ?? new InMemoryLessonsRepository();
+    this.usersRepo = usersRepo ?? new InMemoryUsersRepository();
   }
 
   registerLesson(input: CreateLessonInput): Promise<LessonRecord> {
@@ -108,13 +124,16 @@ export class LessonsService {
 
   /**
    * US-08 & US-17: Searches active listings and applies `minRating` against
-   * the educator's received ratings. Listings have no availability data yet,
-   * so there is no time filter.
+   * the educator's received ratings.
+   *
+   * US-08 & US-02 (#199): with `from` and/or `to`, only educators whose weekly
+   * availability overlaps that time range are kept, so an educator without
+   * any availability is not found by a time search.
    */
   async searchListings(filters: LessonSearchFilters): Promise<LessonListing[]> {
     const subject = filters.subject?.toLowerCase();
     const minRating = filters.minRating;
-    const candidates = (
+    const matchesSubject = (
       await this.lessonsRepo.listActive({
         level: filters.level,
         // `maxPrice` 0 or missing means no price limit, as before.
@@ -122,6 +141,11 @@ export class LessonsService {
       })
     ).filter(
       (lesson) => !subject || lesson.subject.trim().toLowerCase() === subject,
+    );
+    const candidates = await this.filterByAvailability(
+      matchesSubject,
+      filters.from,
+      filters.to,
     );
 
     // One rating lookup per educator, not per listing.
@@ -149,6 +173,29 @@ export class LessonsService {
       );
     }
     return listings;
+  }
+
+  private async filterByAvailability(
+    lessons: LessonRecord[],
+    from?: Date,
+    to?: Date,
+  ): Promise<LessonRecord[]> {
+    const window = searchWindow(from, to);
+    if (!window || lessons.length === 0) {
+      return lessons;
+    }
+    // One availability lookup for all educators, not one per listing.
+    const slotsByEducator = await this.usersRepo.listAvailability([
+      ...new Set(lessons.map((lesson) => lesson.educatorId)),
+    ]);
+    const timeZone = availabilityTimeZone();
+    return lessons.filter((lesson) =>
+      isAvailableIn(
+        slotsByEducator.get(lesson.educatorId) ?? [],
+        window,
+        timeZone,
+      ),
+    );
   }
 
   private async getEducatorRating(

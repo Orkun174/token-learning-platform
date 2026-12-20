@@ -4,7 +4,7 @@ import {
   type AvailabilitySlot,
   type DayOfWeek,
   type ProfileChanges,
-} from '../auth/users.repository';
+} from './users.repository';
 import { ProblemException } from '../common/problem.exception';
 
 export const MAX_DISPLAY_NAME_LENGTH = 80;

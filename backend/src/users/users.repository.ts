@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { UserRole } from '../common/auth/auth-token.service';
 import { PrismaService } from '../database/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
-import type { AuthProvider, ProviderIdentity } from './provider-verifier';
+import type { AuthProvider, ProviderIdentity } from '../auth/provider-verifier';
 
 export const USERS_REPOSITORY = Symbol('USERS_REPOSITORY');
 
@@ -62,6 +62,11 @@ export interface UsersRepository {
     userId: string,
     changes: ProfileChanges,
   ): Promise<UserRecord | undefined>;
+  /**
+   * The weekly availability of several users in one call (the lesson search,
+   * #199). Users without a slot, or unknown ids, are not in the map.
+   */
+  listAvailability(userIds: string[]): Promise<Map<string, AvailabilitySlot[]>>;
 }
 
 function copyUser(user: UserRecord): UserRecord {
@@ -148,6 +153,22 @@ export class InMemoryUsersRepository implements UsersRepository {
     return Promise.resolve(copyUser(user));
   }
 
+  listAvailability(
+    userIds: string[],
+  ): Promise<Map<string, AvailabilitySlot[]>> {
+    const result = new Map<string, AvailabilitySlot[]>();
+    for (const userId of userIds) {
+      const slots = this.usersById.get(userId)?.availability ?? [];
+      if (slots.length > 0) {
+        result.set(
+          userId,
+          slots.map((slot) => ({ ...slot })),
+        );
+      }
+    }
+    return Promise.resolve(result);
+  }
+
   private key(identity: ProviderIdentity): string {
     return `${identity.provider}:${identity.subject}`;
   }
@@ -215,11 +236,11 @@ export class PrismaUsersRepository implements UsersRepository {
     // new ones not yet written.
     return this.prisma.transaction(async () => {
       const db = this.prisma.db;
-      const exists = await db.user.findUnique({
-        where: { id: userId },
-        select: { id: true },
-      });
-      if (!exists) {
+      // Locks the user row, so two parallel updates (a double click on Save)
+      // run one after the other and cannot both insert their slots.
+      const locked = await db.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+      if (locked.length === 0) {
         return undefined;
       }
       await db.user.update({
@@ -249,6 +270,29 @@ export class PrismaUsersRepository implements UsersRepository {
       }
       return this.findById(userId);
     });
+  }
+
+  async listAvailability(
+    userIds: string[],
+  ): Promise<Map<string, AvailabilitySlot[]>> {
+    const result = new Map<string, AvailabilitySlot[]>();
+    if (userIds.length === 0) {
+      return result;
+    }
+    const rows = await this.prisma.db.availabilitySlot.findMany({
+      where: { userId: { in: userIds } },
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+    for (const row of rows) {
+      const slots = result.get(row.userId) ?? [];
+      slots.push({
+        dayOfWeek: row.dayOfWeek,
+        startTime: dateToTime(row.startTime),
+        endTime: dateToTime(row.endTime),
+      });
+      result.set(row.userId, slots);
+    }
+    return result;
   }
 
   private toRecord(user: {

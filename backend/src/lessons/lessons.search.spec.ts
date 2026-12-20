@@ -65,10 +65,10 @@ describe('LessonsController search (US-08)', () => {
     expect(await controller.searchLessons({ minRating: '4' })).toEqual([]);
   });
 
-  it('accepts valid dates', async () => {
+  it('accepts valid dates; educators without availability are then not found (#199)', async () => {
     const query = { from: '2026-12-20T10:00:00Z', to: '', minRating: '0' };
 
-    expect(await controller.searchLessons(query)).toHaveLength(5);
+    expect(await controller.searchLessons(query)).toEqual([]);
   });
 
   it.each([

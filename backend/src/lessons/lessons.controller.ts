@@ -45,14 +45,19 @@ export class LessonsController {
     if (minRating !== undefined && (minRating < 0 || minRating > 5)) {
       throw this.badRequest('minRating must be from 0 to 5');
     }
-    this.checkDate(query.from, 'from');
-    this.checkDate(query.to, 'to');
+    const from = this.optionalDate(query.from, 'from');
+    const to = this.optionalDate(query.to, 'to');
+    if (from && to && from > to) {
+      throw this.badRequest('from must not be later than to');
+    }
 
     return await this.lessonsService.searchListings({
       subject,
       level: level as LessonLevel | undefined,
       maxPrice,
       minRating,
+      from,
+      to,
     });
   }
 
@@ -134,15 +139,17 @@ export class LessonsController {
     return parsed;
   }
 
-  private checkDate(value: unknown, name: string): void {
+  private optionalDate(value: unknown, name: string): Date | undefined {
     const text = this.optionalText(value, name);
+    if (text === undefined) {
+      return undefined;
+    }
     const pattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-    if (
-      text !== undefined &&
-      (!pattern.test(text) || Number.isNaN(Date.parse(text)))
-    ) {
+    const date = new Date(text);
+    if (!pattern.test(text) || Number.isNaN(date.getTime())) {
       throw this.badRequest(`${name} must be a date-time`);
     }
+    return date;
   }
 
   private isIntegerBetween(

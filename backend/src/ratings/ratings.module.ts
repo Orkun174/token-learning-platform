@@ -1,22 +1,13 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
 import { RatingsController } from './ratings.controller';
-import {
-  InMemoryRatingsRepository,
-  RATINGS_REPOSITORY,
-} from './ratings.repository';
+import { RatingsStoreModule } from './ratings-store.module';
 import { RatingsService } from './ratings.service';
 
 @Module({
-  imports: [BookingsModule],
+  imports: [RatingsStoreModule, BookingsModule],
   controllers: [RatingsController],
-  providers: [
-    {
-      provide: RATINGS_REPOSITORY,
-      useClass: InMemoryRatingsRepository,
-    },
-    RatingsService,
-  ],
-  exports: [RatingsService],
+  providers: [RatingsService],
+  exports: [RatingsService, RatingsStoreModule],
 })
 export class RatingsModule {}

@@ -26,6 +26,21 @@ jobs:
   api:
     name: API – lint, build, unit tests
     runs-on: ubuntu-latest
+    # The API tests also run against PostgreSQL (#214).
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: tokens
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d tokens"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -54,6 +69,15 @@ jobs:
 
       - name: API tests (e2e)
         run: npm run test:e2e
+
+      - name: API tests (e2e) on PostgreSQL
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/tokens
+          JEST_JUNIT_OUTPUT_NAME: junit-e2e-postgres.xml
+          JEST_JUNIT_SUITE_NAME: API e2e tests on PostgreSQL
+        run: |
+          npx prisma migrate deploy
+          npm run test:e2e -- --runInBand
 
       - name: Coverage summary
         if: always()

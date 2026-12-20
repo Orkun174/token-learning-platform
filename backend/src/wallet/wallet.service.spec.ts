@@ -12,16 +12,16 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
     service = new WalletService(store);
   });
 
-  it('derives zero balance for a user with no ledger entries (US-04 / T-04)', () => {
-    expect(service.getBalance('usr-unknown')).toEqual({
+  it('derives zero balance for a user with no ledger entries (US-04 / T-04)', async () => {
+    expect(await service.getBalance('usr-unknown')).toEqual({
       userId: 'usr-unknown',
       tokenBalance: 0,
       heldTokens: 0,
     });
   });
 
-  it('grants WELCOME_GRANT once from the platform wallet and never grants twice (US-03 / T-06, T-07)', () => {
-    const first = service.grantWelcomeBalance('usr-1');
+  it('grants WELCOME_GRANT once from the platform wallet and never grants twice (US-03 / T-06, T-07)', async () => {
+    const first = await service.grantWelcomeBalance('usr-1');
     expect(first.granted).toBe(true);
     expect(first.transaction.type).toBe('WELCOME_GRANT');
     expect(first.transaction.entries).toHaveLength(2);
@@ -33,17 +33,17 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
       -DEFAULT_WELCOME_GRANT_TOKENS,
     );
 
-    const second = service.grantWelcomeBalance('usr-1');
+    const second = await service.grantWelcomeBalance('usr-1');
     expect(second.granted).toBe(false);
     expect(second.transaction.id).toBe(first.transaction.id);
 
-    expect(service.getBalance('usr-1')).toEqual({
+    expect(await service.getBalance('usr-1')).toEqual({
       userId: 'usr-1',
       tokenBalance: DEFAULT_WELCOME_GRANT_TOKENS,
       heldTokens: 0,
     });
 
-    const history = service.listTransactions('usr-1');
+    const history = await service.listTransactions('usr-1');
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({
       type: 'WELCOME_GRANT',
@@ -52,25 +52,25 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
     });
   });
 
-  it('derives tokenBalance and heldTokens after ESCROW_HOLD (US-04 / T-04)', () => {
-    service.grantWelcomeBalance('usr-1', 25);
-    service.holdEscrow('usr-1', 'bkg-1', 10);
+  it('derives tokenBalance and heldTokens after ESCROW_HOLD (US-04 / T-04)', async () => {
+    await service.grantWelcomeBalance('usr-1', 25);
+    await service.holdEscrow('usr-1', 'bkg-1', 10);
 
-    expect(service.getBalance('usr-1')).toEqual({
+    expect(await service.getBalance('usr-1')).toEqual({
       userId: 'usr-1',
       tokenBalance: 15,
       heldTokens: 10,
     });
   });
 
-  it('rejects ESCROW_HOLD when available balance would go negative (BR-02)', () => {
-    service.grantWelcomeBalance('usr-1', 5);
+  it('rejects ESCROW_HOLD when available balance would go negative (BR-02)', async () => {
+    await service.grantWelcomeBalance('usr-1', 5);
 
-    expect(() => service.holdEscrow('usr-1', 'bkg-1', 10)).toThrow(
+    await expect(service.holdEscrow('usr-1', 'bkg-1', 10)).rejects.toThrow(
       ProblemException,
     );
     try {
-      service.holdEscrow('usr-1', 'bkg-1', 10);
+      await service.holdEscrow('usr-1', 'bkg-1', 10);
     } catch (err) {
       const problem = (err as ProblemException).problem;
       expect(problem.status).toBe(HttpStatus.CONFLICT);
@@ -78,12 +78,12 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
     }
   });
 
-  it('lists transactions newest first with limit applied (US-05 / T-29)', () => {
-    service.grantWelcomeBalance('usr-1', 30);
-    service.holdEscrow('usr-1', 'bkg-1', 10);
-    service.holdEscrow('usr-1', 'bkg-2', 5);
+  it('lists transactions newest first with limit applied (US-05 / T-29)', async () => {
+    await service.grantWelcomeBalance('usr-1', 30);
+    await service.holdEscrow('usr-1', 'bkg-1', 10);
+    await service.holdEscrow('usr-1', 'bkg-2', 5);
 
-    const all = service.listTransactions('usr-1', 20);
+    const all = await service.listTransactions('usr-1', 20);
     expect(all).toHaveLength(3);
     expect(all[0]).toMatchObject({
       type: 'ESCROW_HOLD',
@@ -101,7 +101,7 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
       bookingId: null,
     });
 
-    const limited = service.listTransactions('usr-1', 2);
+    const limited = await service.listTransactions('usr-1', 2);
     expect(limited).toHaveLength(2);
     expect(limited[0].bookingId).toBe('bkg-2');
     expect(limited[1].bookingId).toBe('bkg-1');
@@ -109,9 +109,9 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
 
   it.each([0, -1, 101, 1.5, Number.NaN])(
     'rejects transaction limit %p outside 1-100 with 400 (US-05 / T-30)',
-    (badLimit) => {
+    async (badLimit) => {
       try {
-        service.listTransactions('usr-1', badLimit);
+        await service.listTransactions('usr-1', badLimit);
         fail('Expected ProblemException');
       } catch (err) {
         expect(err).toBeInstanceOf(ProblemException);
@@ -123,9 +123,9 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
     },
   );
 
-  it('rejects unbalanced ledger transactions (BR-04)', () => {
-    const wallet = store.ensureUserWallet('usr-1');
-    expect(() =>
+  it('rejects unbalanced ledger transactions (BR-04)', async () => {
+    const wallet = await store.ensureUserWallet('usr-1');
+    await expect(
       store.recordTransaction({
         type: 'ADMIN_CORRECTION',
         uniqueKey: 'bad-tx',
@@ -135,6 +135,6 @@ describe('WalletService & LedgerStore (US-03, US-04, US-05)', () => {
           { walletId: wallet.id, account: 'AVAILABLE', amount: 10 },
         ],
       }),
-    ).toThrow(ProblemException);
+    ).rejects.toThrow(ProblemException);
   });
 });

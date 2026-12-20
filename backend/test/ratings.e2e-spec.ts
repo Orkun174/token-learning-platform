@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { LessonsService } from '../src/lessons/lessons.service';
+import { resetDatabase } from './database';
 
 interface SessionBody {
   accessToken: string;
@@ -26,6 +27,7 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
     lessonsService = moduleFixture.get(LessonsService);
     bookingsService = moduleFixture.get(BookingsService);
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {
@@ -45,7 +47,7 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
     const pupil = await signIn('gho_pupil_ratings');
     const outsider = await signIn('gho_outsider_ratings');
 
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Operating Systems',
       level: 'INTERMEDIATE',
@@ -148,5 +150,28 @@ describe('Ratings API (e2e, US-17 / #122)', () => {
           score: 4,
         }),
       );
+
+    // Rated educator now appears in GET /api/lessons with educatorRating and minRating filter
+    await lessonsService.registerLesson({
+      educatorId: outsider.userId,
+      subject: 'Operating Systems',
+      level: 'INTERMEDIATE',
+      durationMinutes: 60,
+      price: 5,
+    });
+
+    const searchRes = await request(app.getHttpServer())
+      .get('/api/lessons?minRating=4')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .expect(200);
+
+    expect(searchRes.body).toHaveLength(1);
+    expect((searchRes.body as Array<Record<string, unknown>>)[0]).toMatchObject(
+      {
+        id: lesson.id,
+        educatorId: educator.userId,
+        educatorRating: 5,
+      },
+    );
   });
 });

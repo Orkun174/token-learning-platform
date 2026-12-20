@@ -64,8 +64,11 @@ services:
     restart: unless-stopped
     environment: *api-env
     networks: [internal, edge]
+    # The api container applies the migrations before it reports healthy.
     depends_on:
       db:
+        condition: service_healthy
+      api:
         condition: service_healthy
 
   web:

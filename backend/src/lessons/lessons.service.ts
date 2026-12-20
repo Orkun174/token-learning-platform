@@ -1,5 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
+import { RatingsSummaryService } from '../ratings/ratings-summary.service';
+import {
+  InMemoryLessonsRepository,
+  LESSONS_REPOSITORY,
+  type LessonsRepository,
+} from './lessons.repository';
 import {
   PriceIndicator,
   PriceSuggestion,
@@ -38,6 +44,7 @@ export type NewLessonListing = Omit<
 >;
 
 export type LessonListing = Omit<LessonRecord, 'active'> & {
+  educatorRating?: number;
   suggestedPrice: number;
   priceIndicator: PriceIndicator;
 };
@@ -55,38 +62,34 @@ export interface LessonSearchFilters {
  */
 @Injectable()
 export class LessonsService {
-  private readonly lessonsById = new Map<string, LessonRecord>();
-  private counter = 0;
+  private readonly lessonsRepo: LessonsRepository;
 
-  registerLesson(input: CreateLessonInput): LessonRecord {
-    this.counter += 1;
-    const record: LessonRecord = {
-      id: input.id ?? `lsn-${this.counter}`,
-      educatorId: input.educatorId,
-      subject: input.subject,
-      level: input.level,
-      durationMinutes: input.durationMinutes,
-      price: input.price,
-      description: input.description,
-      active: input.active ?? true,
-    };
-    this.lessonsById.set(record.id, record);
-    return record;
+  constructor(
+    @Optional()
+    private readonly ratingsSummary?: RatingsSummaryService,
+    @Optional() @Inject(LESSONS_REPOSITORY) lessonsRepo?: LessonsRepository,
+  ) {
+    this.lessonsRepo = lessonsRepo ?? new InMemoryLessonsRepository();
   }
 
-  findById(lessonId: string): LessonRecord | undefined {
-    const lesson = this.lessonsById.get(lessonId);
+  registerLesson(input: CreateLessonInput): Promise<LessonRecord> {
+    return this.lessonsRepo.create(input);
+  }
+
+  async findById(lessonId: string): Promise<LessonRecord | undefined> {
+    const lesson = await this.lessonsRepo.findById(lessonId);
     if (!lesson || !lesson.active) {
       return undefined;
     }
     return lesson;
   }
 
-  createListing(educatorId: string, input: NewLessonListing): LessonListing {
-    const { suggestedPrice, minPrice, maxPrice } = this.getPriceSuggestion(
-      input.subject,
-      input.level,
-    );
+  async createListing(
+    educatorId: string,
+    input: NewLessonListing,
+  ): Promise<LessonListing> {
+    const { suggestedPrice, minPrice, maxPrice } =
+      await this.getPriceSuggestion(input.subject, input.level);
     if (input.price < minPrice || input.price > maxPrice) {
       throw new ProblemException(
         HttpStatus.BAD_REQUEST,
@@ -95,37 +98,73 @@ export class LessonsService {
         `price must be between ${minPrice} and ${maxPrice}`,
       );
     }
-    const record = this.registerLesson({ ...input, educatorId });
-    return this.toListing(record, suggestedPrice);
+    const record = await this.registerLesson({ ...input, educatorId });
+    return this.toListing(
+      record,
+      suggestedPrice,
+      await this.getEducatorRating(record.educatorId),
+    );
   }
 
   /**
-   * US-08. Listings have no availability or rating data yet, so there is no
-   * time filter, and a minimum rating above 0 matches no listing.
+   * US-08 & US-17: Searches active listings and applies `minRating` against
+   * the educator's received ratings. Listings have no availability data yet,
+   * so there is no time filter.
    */
-  searchListings(filters: LessonSearchFilters): LessonListing[] {
+  async searchListings(filters: LessonSearchFilters): Promise<LessonListing[]> {
     const subject = filters.subject?.toLowerCase();
-    return [...this.lessonsById.values()]
-      .filter(
-        (lesson) =>
-          lesson.active &&
-          (!subject || lesson.subject.trim().toLowerCase() === subject) &&
-          (!filters.level || lesson.level === filters.level) &&
-          (!filters.maxPrice || lesson.price <= filters.maxPrice) &&
-          !filters.minRating,
-      )
-      .map((lesson) => {
-        const { suggestedPrice } = this.getPriceSuggestion(
-          lesson.subject.trim(),
-          lesson.level,
-        );
-        return this.toListing(lesson, suggestedPrice);
-      });
+    const minRating = filters.minRating;
+    const candidates = (
+      await this.lessonsRepo.listActive({
+        level: filters.level,
+        // `maxPrice` 0 or missing means no price limit, as before.
+        maxPrice: filters.maxPrice ? filters.maxPrice : undefined,
+      })
+    ).filter(
+      (lesson) => !subject || lesson.subject.trim().toLowerCase() === subject,
+    );
+
+    // One rating lookup per educator, not per listing.
+    const ratings = new Map<string, number | undefined>();
+    for (const educatorId of new Set(candidates.map((l) => l.educatorId))) {
+      ratings.set(educatorId, await this.getEducatorRating(educatorId));
+    }
+
+    const matches = candidates.filter((lesson) => {
+      if (minRating === undefined || minRating <= 0) {
+        return true;
+      }
+      const rating = ratings.get(lesson.educatorId);
+      return rating !== undefined && rating >= minRating;
+    });
+
+    const listings: LessonListing[] = [];
+    for (const lesson of matches) {
+      const { suggestedPrice } = await this.getPriceSuggestion(
+        lesson.subject.trim(),
+        lesson.level,
+      );
+      listings.push(
+        this.toListing(lesson, suggestedPrice, ratings.get(lesson.educatorId)),
+      );
+    }
+    return listings;
+  }
+
+  private async getEducatorRating(
+    educatorId: string,
+  ): Promise<number | undefined> {
+    const summary = await this.ratingsSummary?.getUserRatingSummary(educatorId);
+    if (!summary || summary.ratingCount === 0) {
+      return undefined;
+    }
+    return summary.ratingAverage;
   }
 
   private toListing(
     record: LessonRecord,
     suggestedPrice: number,
+    educatorRating: number | undefined,
   ): LessonListing {
     return {
       id: record.id,
@@ -135,20 +174,19 @@ export class LessonsService {
       durationMinutes: record.durationMinutes,
       price: record.price,
       description: record.description,
+      ...(educatorRating !== undefined ? { educatorRating } : {}),
       suggestedPrice,
       priceIndicator: priceIndicator(record.price, suggestedPrice),
     };
   }
 
-  getPriceSuggestion(subject: string, level: LessonLevel): PriceSuggestion {
+  async getPriceSuggestion(
+    subject: string,
+    level: LessonLevel,
+  ): Promise<PriceSuggestion> {
     const wanted = subject.toLowerCase();
-    const prices = [...this.lessonsById.values()]
-      .filter(
-        (lesson) =>
-          lesson.active &&
-          lesson.level === level &&
-          lesson.subject.trim().toLowerCase() === wanted,
-      )
+    const prices = (await this.lessonsRepo.listActive({ level }))
+      .filter((lesson) => lesson.subject.trim().toLowerCase() === wanted)
       .map((lesson) => lesson.price);
     const suggestedPrice = suggestPrice(prices);
     return { subject, level, suggestedPrice, ...priceRange(suggestedPrice) };

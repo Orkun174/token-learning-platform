@@ -23,12 +23,12 @@ describe('US-12 lesson auto-completion', () => {
   let walletService: WalletService;
   let bookingsService: BookingsService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId,
       subject: 'Linear Algebra',
@@ -36,22 +36,22 @@ describe('US-12 lesson auto-completion', () => {
       durationMinutes: 60,
       price: 8,
     });
-    walletService.grantWelcomeBalance(pupilId, 40);
-    walletService.grantWelcomeBalance(educatorId, 10);
+    await walletService.grantWelcomeBalance(pupilId, 40);
+    await walletService.grantWelcomeBalance(educatorId, 10);
   });
 
   async function confirmedBooking(startsAt = slotStart): Promise<Booking> {
-    const booking = bookingsService.createBooking(pupilId, {
+    const booking = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt,
     });
     return bookingsService.confirmBooking(educatorId, booking.id);
   }
 
-  function releaseEntries(userId: string) {
-    return walletService
-      .listTransactions(userId, 100)
-      .filter((e) => e.type === 'ESCROW_RELEASE');
+  async function releaseEntries(userId: string) {
+    return (await walletService.listTransactions(userId, 100)).filter(
+      (e) => e.type === 'ESCROW_RELEASE',
+    );
   }
 
   describe('BookingsService.completeDueBookings', () => {
@@ -64,10 +64,12 @@ describe('US-12 lesson auto-completion', () => {
       );
 
       expect(completed).toHaveLength(0);
-      expect(bookingsService.getBooking(pupilId, booking.id).status).toBe(
-        'CONFIRMED',
+      expect(
+        (await bookingsService.getBooking(pupilId, booking.id)).status,
+      ).toBe('CONFIRMED');
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(
+        10,
       );
-      expect(walletService.getBalance(educatorId).tokenBalance).toBe(10);
     });
 
     it('completes the lesson and pays the educator with one ESCROW_RELEASE (T-19)', async () => {
@@ -78,24 +80,26 @@ describe('US-12 lesson auto-completion', () => {
 
       expect(failed).toHaveLength(0);
       expect(completed.map((b) => b.id)).toEqual([booking.id]);
-      expect(bookingsService.getBooking(educatorId, booking.id)).toMatchObject({
+      expect(
+        await bookingsService.getBooking(educatorId, booking.id),
+      ).toMatchObject({
         status: 'COMPLETED',
         tokenCost: 8,
       });
-      expect(walletService.getBalance(pupilId)).toEqual({
+      expect(await walletService.getBalance(pupilId)).toEqual({
         userId: pupilId,
         tokenBalance: 32,
         heldTokens: 0,
       });
-      expect(walletService.getBalance(educatorId)).toEqual({
+      expect(await walletService.getBalance(educatorId)).toEqual({
         userId: educatorId,
         tokenBalance: 18,
         heldTokens: 0,
       });
-      expect(releaseEntries(educatorId)).toEqual([
+      expect(await releaseEntries(educatorId)).toEqual([
         expect.objectContaining({ amount: 8, bookingId: booking.id }),
       ]);
-      expect(releaseEntries(pupilId)).toEqual([
+      expect(await releaseEntries(pupilId)).toEqual([
         expect.objectContaining({ amount: -8, bookingId: booking.id }),
       ]);
     });
@@ -112,44 +116,48 @@ describe('US-12 lesson auto-completion', () => {
 
       expect(a.completed.length + b.completed.length).toBe(1);
       expect(again.completed).toHaveLength(0);
-      expect(walletService.getBalance(educatorId).tokenBalance).toBe(18);
-      expect(releaseEntries(educatorId)).toHaveLength(1);
-      expect(bookingsService.getBooking(pupilId, booking.id).status).toBe(
-        'COMPLETED',
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(
+        18,
       );
+      expect(await releaseEntries(educatorId)).toHaveLength(1);
+      expect(
+        (await bookingsService.getBooking(pupilId, booking.id)).status,
+      ).toBe('COMPLETED');
     });
 
     it('does not pay twice even if the release key already exists', async () => {
       const booking = await confirmedBooking();
-      walletService.releaseEscrow(pupilId, educatorId, booking.id, 8);
+      await walletService.releaseEscrow(pupilId, educatorId, booking.id, 8);
 
       const { completed } = await bookingsService.completeDueBookings(deadline);
 
       expect(completed).toHaveLength(1);
-      expect(releaseEntries(educatorId)).toHaveLength(1);
-      expect(walletService.getBalance(educatorId).tokenBalance).toBe(18);
+      expect(await releaseEntries(educatorId)).toHaveLength(1);
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(
+        18,
+      );
     });
 
     it('skips pending, disputed and cancelled bookings', async () => {
-      const pending = bookingsService.createBooking(pupilId, {
+      const pending = await bookingsService.createBooking(pupilId, {
         lessonId: 'lsn-1',
         startsAt: '2099-12-21T10:00:00.000Z',
       });
       const disputed = await confirmedBooking('2099-12-22T10:00:00.000Z');
       const cancelled = await confirmedBooking('2099-12-23T10:00:00.000Z');
-      const store = bookingsService['bookingsById'];
-      store.set(disputed.id, { ...disputed, status: 'DISPUTED' });
-      store.set(cancelled.id, { ...cancelled, status: 'CANCELLED' });
+      const store = bookingsService['bookingsRepo'];
+      await store.update({ ...disputed, status: 'DISPUTED' });
+      await store.update({ ...cancelled, status: 'CANCELLED' });
 
       const { completed } = await bookingsService.completeDueBookings(
         new Date('2100-01-31T00:00:00.000Z'),
       );
 
       expect(completed).toHaveLength(0);
-      expect(bookingsService.getBooking(pupilId, pending.id).status).toBe(
-        'PENDING',
-      );
-      expect(releaseEntries(educatorId)).toHaveLength(0);
+      expect(
+        (await bookingsService.getBooking(pupilId, pending.id)).status,
+      ).toBe('PENDING');
+      expect(await releaseEntries(educatorId)).toHaveLength(0);
     });
 
     it('completes only the bookings that are due', async () => {
@@ -159,7 +167,7 @@ describe('US-12 lesson auto-completion', () => {
       const { completed } = await bookingsService.completeDueBookings(deadline);
 
       expect(completed.map((b) => b.id)).toEqual([early.id]);
-      expect(bookingsService.getBooking(pupilId, late.id).status).toBe(
+      expect((await bookingsService.getBooking(pupilId, late.id)).status).toBe(
         'CONFIRMED',
       );
     });
@@ -183,9 +191,9 @@ describe('US-12 lesson auto-completion', () => {
 
       expect(completed.map((b) => b.id)).toEqual([healthy.id]);
       expect(failed.map((f) => f.bookingId)).toEqual([broken.id]);
-      expect(bookingsService.getBooking(pupilId, broken.id).status).toBe(
-        'CONFIRMED',
-      );
+      expect(
+        (await bookingsService.getBooking(pupilId, broken.id)).status,
+      ).toBe('CONFIRMED');
     });
   });
 
@@ -231,7 +239,9 @@ describe('US-12 lesson auto-completion', () => {
 
       await expect(scheduler.runOnce(deadline)).resolves.toBe(1);
       await expect(scheduler.runOnce(deadline)).resolves.toBe(0);
-      expect(walletService.getBalance(educatorId).tokenBalance).toBe(18);
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(
+        18,
+      );
     });
 
     it('logs failed bookings and keeps running', async () => {

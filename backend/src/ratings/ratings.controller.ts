@@ -24,7 +24,7 @@ export class RatingsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('bookingId') bookingId: string,
     @Body() body: NewRatingDto,
-  ): Rating {
+  ): Promise<Rating> {
     return this.ratingsService.rateBooking(user.userId, bookingId, body);
   }
 }

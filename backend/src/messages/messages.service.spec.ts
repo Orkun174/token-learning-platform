@@ -43,45 +43,47 @@ describe('MessagesService (US-20 / #129)', () => {
       ),
     };
   }
-  it('returns latest messages oldest first, enforces limit 1..100 (default 20), and checks trimmed length', () => {
+  it('returns latest messages oldest first, enforces limit 1..100 (default 20), and checks trimmed length', async () => {
     const { service } = setup();
     for (let i = 1; i <= 25; i += 1)
-      service.sendMessage('pupil-1', 'bkg-1', { text: `Msg ${i}` });
-    const defaulted = service.listMessages('pupil-1', 'bkg-1');
+      await service.sendMessage('pupil-1', 'bkg-1', { text: `Msg ${i}` });
+    const defaulted = await service.listMessages('pupil-1', 'bkg-1');
     expect(defaulted).toHaveLength(20);
     expect(defaulted[0].text).toBe('Msg 6');
     expect(defaulted[19].text).toBe('Msg 25');
     expect(
-      service.listMessages('educator-1', 'bkg-1', 1).map((m) => m.text),
+      (await service.listMessages('educator-1', 'bkg-1', 1)).map((m) => m.text),
     ).toEqual(['Msg 25']);
     expect(
-      service.sendMessage('pupil-1', 'bkg-1', {
-        text: `  ${'a'.repeat(2000)}  `,
-      }).text,
+      (
+        await service.sendMessage('pupil-1', 'bkg-1', {
+          text: `  ${'a'.repeat(2000)}  `,
+        })
+      ).text,
     ).toHaveLength(2000);
-    expect(() => service.listMessages('pupil-1', 'bkg-1', 0)).toThrow(
+    await expect(service.listMessages('pupil-1', 'bkg-1', 0)).rejects.toThrow(
       ProblemException,
     );
-    expect(() => service.listMessages('pupil-1', 'bkg-1', 101)).toThrow(
+    await expect(service.listMessages('pupil-1', 'bkg-1', 101)).rejects.toThrow(
       ProblemException,
     );
   });
-  it('rejects non-participants, missing bookings, and invalid payloads', () => {
+  it('rejects non-participants, missing bookings, and invalid payloads', async () => {
     const { service } = setup();
-    expect(() =>
+    await expect(
       service.sendMessage('outsider-1', 'bkg-1', { text: 'hi' }),
-    ).toThrow(ProblemException);
-    expect(() => service.listMessages('outsider-1', 'bkg-1')).toThrow(
+    ).rejects.toThrow(ProblemException);
+    await expect(service.listMessages('outsider-1', 'bkg-1')).rejects.toThrow(
       ProblemException,
     );
-    expect(() => service.listMessages('pupil-1', 'missing-bkg')).toThrow(
-      ProblemException,
-    );
-    expect(() =>
+    await expect(
+      service.listMessages('pupil-1', 'missing-bkg'),
+    ).rejects.toThrow(ProblemException);
+    await expect(
       service.sendMessage('pupil-1', 'bkg-1', { text: '   ' }),
-    ).toThrow(ProblemException);
-    expect(() =>
+    ).rejects.toThrow(ProblemException);
+    await expect(
       service.sendMessage('pupil-1', 'bkg-1', { text: 'a'.repeat(2001) }),
-    ).toThrow(ProblemException);
+    ).rejects.toThrow(ProblemException);
   });
 });

@@ -26,7 +26,9 @@ export class LessonsController {
   constructor(private readonly lessonsService: LessonsService) {}
 
   @Get()
-  searchLessons(@Query() query: Record<string, unknown> = {}): LessonListing[] {
+  async searchLessons(
+    @Query() query: Record<string, unknown> = {},
+  ): Promise<LessonListing[]> {
     const subject = this.optionalText(query.subject, 'subject');
     const level = this.optionalText(query.level, 'level');
     if (level !== undefined && !LEVELS.includes(level as LessonLevel)) {
@@ -46,7 +48,7 @@ export class LessonsController {
     this.checkDate(query.from, 'from');
     this.checkDate(query.to, 'to');
 
-    return this.lessonsService.searchListings({
+    return await this.lessonsService.searchListings({
       subject,
       level: level as LessonLevel | undefined,
       maxPrice,
@@ -55,28 +57,28 @@ export class LessonsController {
   }
 
   @Post()
-  createLesson(
+  async createLesson(
     @CurrentUser() user: AuthenticatedUser,
     @Body() body?: Record<string, unknown>,
-  ): LessonListing {
-    return this.lessonsService.createListing(
+  ): Promise<LessonListing> {
+    return await this.lessonsService.createListing(
       user.userId,
       this.parseListing(body ?? {}),
     );
   }
 
   @Get('price-suggestion')
-  getPriceSuggestion(
+  async getPriceSuggestion(
     @Query('subject') subject?: string,
     @Query('level') level?: string,
-  ): PriceSuggestion {
+  ): Promise<PriceSuggestion> {
     if (typeof subject !== 'string' || subject.trim() === '') {
       throw this.badRequest('subject is required');
     }
     if (!LEVELS.includes(level as LessonLevel)) {
       throw this.badRequest('level must be BEGINNER, INTERMEDIATE or ADVANCED');
     }
-    return this.lessonsService.getPriceSuggestion(
+    return await this.lessonsService.getPriceSuggestion(
       subject.trim(),
       level as LessonLevel,
     );

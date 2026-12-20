@@ -5,6 +5,7 @@ import {
   RATINGS_REPOSITORY,
   type RatingsRepository,
 } from './ratings.repository';
+import { RatingsSummaryService } from './ratings-summary.service';
 import type { NewRatingDto, Rating, UserRatingSummary } from './ratings.types';
 
 export const MIN_RATING_SCORE = 1;
@@ -17,13 +18,21 @@ export const MAX_RATING_SCORE = 5;
  */
 @Injectable()
 export class RatingsService {
+  private readonly summary: RatingsSummaryService;
+
   constructor(
     private readonly bookingsService: BookingsService,
     @Inject(RATINGS_REPOSITORY)
     private readonly ratingsRepo: RatingsRepository,
-  ) {}
+  ) {
+    this.summary = new RatingsSummaryService(ratingsRepo);
+  }
 
-  rateBooking(raterId: string, bookingId: string, body: NewRatingDto): Rating {
+  async rateBooking(
+    raterId: string,
+    bookingId: string,
+    body: NewRatingDto,
+  ): Promise<Rating> {
     if (!body || typeof body !== 'object') {
       throw new ProblemException(
         HttpStatus.BAD_REQUEST,
@@ -58,7 +67,7 @@ export class RatingsService {
     }
 
     // Enforces 404 NOT_FOUND and participant-only 403 FORBIDDEN via BookingsService (ADR-01).
-    const booking = this.bookingsService.getBooking(raterId, bookingId);
+    const booking = await this.bookingsService.getBooking(raterId, bookingId);
 
     if (booking.status !== 'COMPLETED') {
       throw new ProblemException(
@@ -69,17 +78,12 @@ export class RatingsService {
       );
     }
 
-    const existing = this.ratingsRepo.findByBookingAndRater(
+    const existing = await this.ratingsRepo.findByBookingAndRater(
       booking.id,
       raterId,
     );
     if (existing) {
-      throw new ProblemException(
-        HttpStatus.CONFLICT,
-        'Already rated',
-        'ALREADY_RATED',
-        'You have already rated this lesson',
-      );
+      throw this.alreadyRated();
     }
 
     const rateeId =
@@ -89,29 +93,34 @@ export class RatingsService {
         ? comment.trim()
         : undefined;
 
-    return this.ratingsRepo.save({
+    // Two parallel requests can both pass the check above; the unique
+    // (booking, rater) key lets only one of them save.
+    const saved = await this.ratingsRepo.saveIfAbsent({
       bookingId: booking.id,
       raterId,
       rateeId,
       score,
       ...(trimmedComment !== undefined ? { comment: trimmedComment } : {}),
     });
+    if (!saved) {
+      throw this.alreadyRated();
+    }
+    return saved;
+  }
+
+  private alreadyRated(): ProblemException {
+    return new ProblemException(
+      HttpStatus.CONFLICT,
+      'Already rated',
+      'ALREADY_RATED',
+      'You have already rated this lesson',
+    );
   }
 
   /**
    * Computes a user's current rating average and count from received ratings (T-28).
    */
-  getUserRatingSummary(userId: string): UserRatingSummary {
-    const received = this.ratingsRepo.listByRatee(userId);
-    if (received.length === 0) {
-      return { userId, ratingAverage: 0, ratingCount: 0 };
-    }
-    const total = received.reduce((sum, item) => sum + item.score, 0);
-    const ratingAverage = Math.round((total / received.length) * 100) / 100;
-    return {
-      userId,
-      ratingAverage,
-      ratingCount: received.length,
-    };
+  getUserRatingSummary(userId: string): Promise<UserRatingSummary> {
+    return this.summary.getUserRatingSummary(userId);
   }
 }

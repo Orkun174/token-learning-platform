@@ -17,7 +17,7 @@ describe('RatingsController (US-17)', () => {
     );
     const controller = new RatingsController(ratingsService);
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId: 'edu-1',
       subject: 'Physics',
@@ -25,9 +25,9 @@ describe('RatingsController (US-17)', () => {
       durationMinutes: 60,
       price: 5,
     });
-    walletService.grantWelcomeBalance('pupil-1', 10);
+    await walletService.grantWelcomeBalance('pupil-1', 10);
 
-    const booking = bookingsService.createBooking('pupil-1', {
+    const booking = await bookingsService.createBooking('pupil-1', {
       lessonId: 'lsn-1',
       startsAt: '2099-12-20T10:00:00.000Z',
     });
@@ -36,7 +36,7 @@ describe('RatingsController (US-17)', () => {
       new Date('2099-12-22T12:00:00.000Z'),
     );
 
-    const rating = controller.rateBooking(
+    const rating = await controller.rateBooking(
       { userId: 'pupil-1', role: 'USER' },
       booking.id,
       { score: 5, comment: 'Great lesson' },

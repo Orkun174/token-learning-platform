@@ -15,13 +15,13 @@ describe('BookingsController (listBookings #216)', () => {
   const educator = { userId: 'edu-1', role: 'USER' as const };
   const pupil = { userId: 'pupil-1', role: 'USER' as const };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
     controller = new BookingsController(bookingsService);
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId: educator.userId,
       subject: 'Linear Algebra',
@@ -29,34 +29,34 @@ describe('BookingsController (listBookings #216)', () => {
       durationMinutes: 60,
       price: 5,
     });
-    walletService.grantWelcomeBalance(pupil.userId, 10);
+    await walletService.grantWelcomeBalance(pupil.userId, 10);
   });
 
   it('lists bookings without status, with empty status, and with a valid status filter', async () => {
-    const first = controller.createBooking(pupil, {
+    const first = await controller.createBooking(pupil, {
       lessonId: 'lsn-1',
       startsAt: '2099-12-20T10:00:00.000Z',
     });
-    const second = controller.createBooking(pupil, {
+    const second = await controller.createBooking(pupil, {
       lessonId: 'lsn-1',
       startsAt: '2099-12-21T10:00:00.000Z',
     });
     await controller.confirmBooking(educator, second.id);
 
-    expect(controller.listBookings(educator)).toHaveLength(2);
-    expect(controller.listBookings(educator, '   ')).toHaveLength(2);
+    expect(await controller.listBookings(educator)).toHaveLength(2);
+    expect(await controller.listBookings(educator, '   ')).toHaveLength(2);
     expect(
-      controller.listBookings(educator, 'PENDING').map((b) => b.id),
+      (await controller.listBookings(educator, 'PENDING')).map((b) => b.id),
     ).toEqual([first.id]);
     expect(
-      controller.listBookings(educator, 'CONFIRMED').map((b) => b.id),
+      (await controller.listBookings(educator, 'CONFIRMED')).map((b) => b.id),
     ).toEqual([second.id]);
   });
 
-  it('rejects invalid or repeated status query values with 400 VALIDATION_ERROR', () => {
+  it('rejects invalid or repeated status query values with 400 VALIDATION_ERROR', async () => {
     for (const invalid of ['UNKNOWN', 'pending', ['PENDING', 'CONFIRMED']]) {
       try {
-        controller.listBookings(educator, invalid);
+        await controller.listBookings(educator, invalid);
         fail('Expected ProblemException');
       } catch (err) {
         expect(err).toBeInstanceOf(ProblemException);
@@ -77,7 +77,7 @@ describe('BookingsController (listBookings #216)', () => {
     ).toBeTruthy();
   });
   it('rejects cancelling another user booking with 403 and lists CANCELLED bookings', async () => {
-    const b = controller.createBooking(pupil, {
+    const b = await controller.createBooking(pupil, {
       lessonId: 'lsn-1',
       startsAt: '2099-12-22T10:00:00.000Z',
     });
@@ -88,11 +88,13 @@ describe('BookingsController (listBookings #216)', () => {
     });
     await controller.cancelBooking(pupil, b.id);
     expect(
-      controller.listBookings(pupil, 'CANCELLED').some((x) => x.id === b.id),
+      (await controller.listBookings(pupil, 'CANCELLED')).some(
+        (x) => x.id === b.id,
+      ),
     ).toBe(true);
   });
   it('returns 409 INVALID_STATUS_TRANSITION when cancelling twice', async () => {
-    const b = controller.createBooking(pupil, {
+    const b = await controller.createBooking(pupil, {
       lessonId: 'lsn-1',
       startsAt: '2099-12-23T10:00:00.000Z',
     });

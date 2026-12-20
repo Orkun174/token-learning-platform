@@ -11,8 +11,8 @@ describe('LessonsController price suggestion', () => {
     controller = new LessonsController(service);
   });
 
-  it('suggests 10 (5-15) when there are no listings', () => {
-    expect(controller.getPriceSuggestion('Python', 'BEGINNER')).toEqual({
+  it('suggests 10 (5-15) when there are no listings', async () => {
+    expect(await controller.getPriceSuggestion('Python', 'BEGINNER')).toEqual({
       subject: 'Python',
       level: 'BEGINNER',
       suggestedPrice: 10,
@@ -21,44 +21,44 @@ describe('LessonsController price suggestion', () => {
     });
   });
 
-  it('uses the average of listings with the same subject and level', () => {
+  it('uses the average of listings with the same subject and level', async () => {
     const base = { educatorId: 'u1', durationMinutes: 60 };
-    service.registerLesson({
+    await service.registerLesson({
       ...base,
       subject: 'Python',
       level: 'BEGINNER',
       price: 12,
     });
-    service.registerLesson({
+    await service.registerLesson({
       ...base,
       subject: 'python',
       level: 'BEGINNER',
       price: 16,
     });
-    service.registerLesson({
+    await service.registerLesson({
       ...base,
       subject: 'Python',
       level: 'ADVANCED',
       price: 40,
     });
 
-    const result = controller.getPriceSuggestion(' Python ', 'BEGINNER');
+    const result = await controller.getPriceSuggestion(' Python ', 'BEGINNER');
 
     expect(result.suggestedPrice).toBe(14);
   });
 
-  it('rejects a missing subject', () => {
-    expect(() => controller.getPriceSuggestion(undefined, 'BEGINNER')).toThrow(
-      ProblemException,
-    );
+  it('rejects a missing subject', async () => {
+    await expect(
+      controller.getPriceSuggestion(undefined, 'BEGINNER'),
+    ).rejects.toThrow(ProblemException);
   });
 
-  it('rejects a missing or unknown level', () => {
-    expect(() => controller.getPriceSuggestion('Python')).toThrow(
+  it('rejects a missing or unknown level', async () => {
+    await expect(controller.getPriceSuggestion('Python')).rejects.toThrow(
       ProblemException,
     );
-    expect(() => controller.getPriceSuggestion('Python', 'EXPERT')).toThrow(
-      ProblemException,
-    );
+    await expect(
+      controller.getPriceSuggestion('Python', 'EXPERT'),
+    ).rejects.toThrow(ProblemException);
   });
 });

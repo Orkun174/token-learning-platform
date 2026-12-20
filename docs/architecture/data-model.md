@@ -334,6 +334,7 @@ Every token movement is a `ledger_transactions` row with two or more `ledger_ent
 The schema is in [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma), and the migrations that create it are in [`backend/prisma/migrations/`](../../backend/prisma/migrations/). Prisma creates the tables, keys and indexes. The check constraints, partial unique indexes and triggers of §2.1 are written by hand at the end of the first migration, because Prisma cannot describe them. The API container applies the migrations with `prisma migrate deploy` before it starts ([deployment.md](deployment.md)).
 
 - Fields with a fixed list of values (`role`, `status`, `level`, `day_of_week` and others) are PostgreSQL enum types.
+- `availability_slots` has no time zone. The lesson search reads the slots in one platform zone, `AVAILABILITY_TIME_ZONE` (`Europe/Istanbul` by default).
 - `email` may be empty, because a GitHub account can hide its email address.
 - `ledger_transactions.sequence` keeps the order in which movements were written.
 - The API reads and writes these tables through one repository per module (ADR-10). `backend/src/database/` holds the Prisma client and the unit of work.
@@ -375,4 +376,4 @@ stateDiagram-v2
 
 ## 4. Personal data
 
-Personal data is limited to what the features need (NFR-22): email, display name, bio, skills, interests, availability and messages. Today sign-in stores only the provider and its subject ID; the profile fields are filled by US-02 (#126). The email is returned only to its owner (`UserProfile`), not in `PublicProfile`. Account deletion is not built. The design is that personal fields are anonymized, while ledger entries and audit logs keep only the user ID so the token history stays consistent.
+Personal data is limited to what the features need (NFR-22): email, display name, bio, skills, interests, availability and messages. Sign-in stores only the provider and its subject ID, so the email stays empty; the user fills in the other profile fields (US-02). The email is returned only to its owner (`UserProfile`), not in `PublicProfile`. Account deletion is not built. The design is that personal fields are anonymized, while ledger entries and audit logs keep only the user ID so the token history stays consistent.

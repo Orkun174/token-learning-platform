@@ -97,7 +97,7 @@ flowchart TB
 
 ## 3. Level 3 – Components of the API Application
 
-The API is divided into NestJS modules in `backend/src`. Each module owns its database tables and exposes services to the other modules; a module never uses another module's repository. Only the Wallet and Ledger module writes ledger entries, which keeps every token movement in one place (BR-03, NFR-07). All repositories reach the database through the Database access component; the diagram does not draw an arrow for each of them.
+The API is divided into NestJS modules in `backend/src`. Each module owns its database tables and exposes services to the other modules; a module does not reach into another module's repository. The users are the one shared store: sign-in, the profile and the lesson search import the small `UsersStoreModule`, because sign-in creates the account that the profile edits. Only the Wallet and Ledger module writes ledger entries, which keeps every token movement in one place (BR-03, NFR-07). All repositories reach the database through the Database access component; the diagram does not draw an arrow for each of them.
 
 ```mermaid
 flowchart TB
@@ -105,7 +105,8 @@ flowchart TB
     worker["<b>Scheduler Worker</b><br/>[Container]<br/>Lesson completion job"]
 
     subgraph api ["API Application [Container: Node.js, NestJS]"]
-        auth["<b>Auth</b><br/>[Component]<br/>Sign-in, accounts, JWT"]
+        auth["<b>Auth</b><br/>[Component]<br/>Sign-in, JWT"]
+        users["<b>Users</b><br/>[Component]<br/>Accounts, profile,<br/>weekly availability"]
         guards["<b>Access Guards</b><br/>[Component]<br/>Bearer token and ADMIN role"]
         lessons["<b>Lessons</b><br/>[Component]<br/>Listings, search, price guidance"]
         bookings["<b>Bookings and Escrow</b><br/>[Component]<br/>Booking life cycle, escrow,<br/>Jitsi room link"]
@@ -122,6 +123,7 @@ flowchart TB
 
     spa -- "REST/JSON, sign-in" --> auth
     spa -- "REST/JSON, Bearer JWT" --> guards
+    guards --> users
     guards --> lessons
     guards --> bookings
     guards --> disputes
@@ -130,7 +132,10 @@ flowchart TB
     guards --> ledger
 
     auth -- "verifies token" --> oauth
+    auth -- "finds or creates account" --> users
     auth -- "WELCOME_GRANT" --> ledger
+    users -- "rating summary" --> ratings
+    lessons -- "educator availability" --> users
     lessons -- "educator rating" --> ratings
     bookings -- "reads listing price" --> lessons
     bookings -- "ESCROW_HOLD / RELEASE / REFUND" --> ledger
@@ -144,7 +149,7 @@ flowchart TB
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000000
     classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
     classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
-    class auth,guards,lessons,bookings,disputes,ratings,messages,ledger,audit,database component
+    class auth,guards,users,lessons,bookings,disputes,ratings,messages,ledger,audit,database component
     class spa,worker,db container
     class oauth external
 ```
@@ -155,9 +160,10 @@ The operation IDs are the `operationId` values in [openapi.yaml](../../openapi.y
 
 | Component | Folder | Responsibility | Provided interface (API operations) | Uses | Stories |
 |---|---|---|---|---|---|
-| Auth | `auth` | Verifies the Google or GitHub token, creates the account on first sign-in, issues a short-lived JWT | `loginUser` | OAuth verifier or stub, Wallet and Ledger | US-01, US-03 |
+| Auth | `auth` | Verifies the Google or GitHub token, creates the account on first sign-in, issues a short-lived JWT | `loginUser` | OAuth verifier or stub, Users, Wallet and Ledger | US-01, US-03 |
+| Users | `users` | Stores the accounts and the profile: name, bio, skills, interests and weekly availability; rejects a range that ends before it starts; locks the user row while it replaces the availability | `getMyProfile`, `updateMyProfile` | Ratings (own average) | US-02 |
 | Access Guards | `common/auth` | Checks the Bearer token on every protected request and the `ADMIN` role for `/admin/*` | Internal only | – | NFR-05 |
-| Lessons | `lessons` | Stores listings, computes the suggested price and the ±50% range, searches by subject, level, maximum price and minimum rating | `searchLessons`, `createLesson`, `getPriceSuggestion` | Ratings (educator average) | US-06, US-07, US-08 |
+| Lessons | `lessons` | Stores listings, computes the suggested price and the ±50% range, searches by subject, level, maximum price, minimum rating and time. The time search keeps educators whose weekly availability overlaps the range, read in `AVAILABILITY_TIME_ZONE` | `searchLessons`, `createLesson`, `getPriceSuggestion` | Users (availability), Ratings (educator average) | US-06, US-07, US-08 |
 | Bookings and Escrow | `bookings` | Owns the booking state machine; copies `tokenCost` from the listing; holds, releases and refunds tokens in one transaction with the booking change; makes the meeting link with a random room name (`VIDEO_PROVIDER`: `jitsi`, or a stub link that does not open) without an external call | `createBooking`, `listBookings`, `getBooking`, `confirmBooking`, `cancelBooking` | Lessons, Wallet and Ledger | US-09, US-10, US-11, US-12, US-15 |
 | Disputes | `disputes` | Accepts disputes until `disputeDeadline`; lets administrators resolve them with refund, release or no-show | `openDispute`, `listDisputes`, `resolveDispute` | Bookings and Escrow, Audit Log | US-13, US-14 |
 | Ratings | `ratings` | Accepts one rating per participant per completed lesson and computes the average. The average is read through `RatingsStoreModule`, which does not depend on Bookings, so there is no circular dependency | `rateBooking` | Bookings and Escrow | US-17 |
@@ -182,7 +188,8 @@ These parts are in the Sprint 2 design and in `openapi.yaml`, but not in the cod
 
 | Part | Story | Status | What is prepared |
 |---|---|---|---|
-| Users: profile, skills, interests and availability | US-02 (#126) | In the final scope, not built yet | Columns in `users` and the `availability_slots` table |
+| Profile screen | US-02 (#237) | In the final scope, not built yet | The API: `getMyProfile` and `updateMyProfile` |
+| Public profile of another user, `getUserProfile` | – | Not built; no story in the final scope needs it | The profile data and the rating summary |
 | Notifications: confirmation and reminder emails | US-16 (#125) | Outside the final scope | `EMAIL_PROVIDER` and `SMTP_URL` settings, the `mailpit` service, `bookings.reminder_sent_at` |
 | Content: free lessons, files and usage counting | US-18 (#127) | Outside the final scope | The `uploads` Docker volume |
 | Content reward job | US-19 (#128) | Outside the final scope | The `CONTENT_REWARD` ledger type |

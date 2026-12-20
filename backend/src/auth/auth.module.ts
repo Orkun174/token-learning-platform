@@ -24,6 +24,6 @@ import {
     // AUTH_PROVIDER_MODE picks the real Google/GitHub check or the local stub.
     { provide: ProviderVerifier, useFactory: () => createProviderVerifier() },
   ],
-  exports: [AuthService],
+  exports: [AuthService, USERS_REPOSITORY],
 })
 export class AuthModule {}

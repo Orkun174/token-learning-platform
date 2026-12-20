@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { LessonsModule } from './lessons/lessons.module';
 import { MessagesModule } from './messages/messages.module';
 import { RatingsModule } from './ratings/ratings.module';
+import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { WalletModule } from './wallet/wallet.module';
     HealthModule,
     WalletModule,
     AuthModule,
+    UsersModule,
     LessonsModule,
     MessagesModule,
     BookingsModule,

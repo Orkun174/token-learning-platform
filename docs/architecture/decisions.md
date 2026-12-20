@@ -1,11 +1,11 @@
 # Architecture Decisions
 
 **Project:** Token-Based Peer-to-Peer Learning Platform
-**Sprint:** 2 – Requirements and Architecture
+**Sprint:** 2 – Requirements and Architecture (ADR-10, ADR-11 and the "In the final version" notes added in the final stage, #226)
 **Owner:** Arda Eyce (Architect)
 **GitHub issue:** #98 (architecture decisions), part of #93
 
-Each decision records the context, the options that were considered, the choice, and its trade-offs. The format follows lightweight Architecture Decision Records (ADR). A decision is changed only with a new record that replaces the old one.
+Each decision records the context, the options that were considered, the choice, and its trade-offs. The format follows lightweight Architecture Decision Records (ADR). A decision is changed only with a new record that replaces the old one. A note "In the final version" records where the code differs from the plan without changing the decision.
 
 ## Summary
 
@@ -17,9 +17,11 @@ Each decision records the context, the options that were considered, the choice,
 | ADR-04 | Double-entry ledger with computed balances | Accepted |
 | ADR-05 | Separate scheduler worker process | Accepted |
 | ADR-06 | Adapters with stubs for external services | Accepted |
-| ADR-07 | OAuth sign-in with short-lived JWT access tokens | Accepted |
+| ADR-07 | OAuth sign-in with short-lived JWT access tokens | Accepted; where the web application keeps the token is replaced by ADR-11 |
 | ADR-08 | React single-page application served by Nginx | Accepted |
-| ADR-09 | Local Docker volume for uploaded content | Accepted |
+| ADR-09 | Local Docker volume for uploaded content | Accepted, not built: US-18 is outside the final scope |
+| ADR-10 | Repository interfaces with a shared unit of work | Accepted |
+| ADR-11 | Sign-in session kept in `localStorage` | Accepted, replaces a part of ADR-07 |
 
 ## ADR-01 Modular monolith instead of microservices
 
@@ -34,7 +36,7 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ One deployment, one database transaction for escrow, simple local development and debugging.
 - ➕ Module boundaries give the separation NFR-13 asks for and allow a module to be extracted later.
 - ➖ All modules scale together. This is acceptable for the target of 100 concurrent users (NFR-02).
-- ➖ Boundaries are kept by discipline and code review, not by the network. Lint rules forbid imports between modules except through their public service.
+- ➖ Boundaries are kept by discipline and code review, not by the network.
 
 ## ADR-02 API-first with `openapi.yaml` as the contract
 
@@ -42,7 +44,7 @@ Each decision records the context, the options that were considered, the choice,
 
 **Options:** (a) write the code first and generate the documentation; (b) agree on the contract first.
 
-**Decision:** (b). [openapi.yaml](../../openapi.yaml) is changed first through a pull request, validated by CI with Redocly, and then implemented. TypeScript types for the web application are generated from it.
+**Decision:** (b). [openapi.yaml](../../openapi.yaml) is changed first through a pull request, validated by CI with Redocly, and then implemented. The TypeScript types of the web application follow it.
 
 **Trade-offs:**
 
@@ -50,6 +52,8 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ The contract is reviewed like any other document and traced to requirements in the SRS.
 - ➖ Every API change needs a contract change first, which adds a step.
 - ➖ The implementation can drift from the contract; contract tests are needed to catch it (NFR-17).
+
+**In the final version:** the types in `web/src/types/api.ts` are written by hand, not generated. CI validates `openapi.yaml`, and the API and browser end-to-end tests check the responses the screens use.
 
 ## ADR-03 PostgreSQL as the only database
 
@@ -61,10 +65,10 @@ Each decision records the context, the options that were considered, the choice,
 
 **Trade-offs:**
 
-- ➕ Full ACID transactions, `SELECT … FOR UPDATE SKIP LOCKED`, partial unique indexes, check constraints and triggers protect the business rules in the database itself.
+- ➕ Full ACID transactions, row locks (`SELECT … FOR UPDATE`), partial unique indexes, check constraints and triggers protect the business rules in the database itself.
 - ➕ Array columns (`skills`) and `jsonb` (audit details) cover the few flexible fields without a second database.
 - ➖ Schema changes need migrations. Prisma migrations are versioned in the repository and applied on start-up.
-- ➖ MySQL would also work, but PostgreSQL's `SKIP LOCKED` and partial indexes fit the scheduler and the slot rule better.
+- ➖ MySQL would also work, but PostgreSQL's partial indexes and deferred constraint triggers fit the slot rule and the ledger checks better.
 
 ## ADR-04 Double-entry ledger with computed balances
 
@@ -94,7 +98,9 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ Jobs use the same services and rules as the API, so the business logic exists only once.
 - ➕ Scaling the API to more containers does not run the jobs twice, and no job endpoints are exposed.
 - ➖ One more container to run and monitor.
-- ➖ Without a queue, a job that fails waits for the next run. This is acceptable because every job is safe to repeat (unique ledger keys, `SKIP LOCKED`).
+- ➖ Without a queue, a job that fails waits for the next run. This is acceptable because every job is safe to repeat (unique ledger keys, and the status is read again under a row lock).
+
+**In the final version:** the worker runs one job, lesson completion (US-12), every `AUTO_COMPLETE_INTERVAL_SECONDS`. Reminders and content rewards are outside the final scope. The job waits for a locked booking with `FOR UPDATE` instead of skipping it with `SKIP LOCKED`: there is one worker, and the wait is short.
 
 ## ADR-06 Adapters with stubs for external services
 
@@ -110,6 +116,8 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ A provider can be changed (for example Jitsi Meet to Zoom) by adding one adapter.
 - ➖ Stubs can hide integration problems; the real adapters must be tested once against the real service before the release.
 
+**In the final version:** the sign-in and video adapters are built. The email adapter is not, because US-16 is outside the final scope; `EMAIL_PROVIDER`, `SMTP_URL` and Mailpit are prepared for it.
+
 ## ADR-07 OAuth sign-in with short-lived JWT access tokens
 
 **Context:** NFR-06 forbids stored passwords and requires OAuth and HTTPS.
@@ -122,7 +130,7 @@ Each decision records the context, the options that were considered, the choice,
 
 - ➕ No session table; any API container can check a token without a database call.
 - ➕ The role in the token lets the guard reject `/admin/*` requests early (NFR-05).
-- ➖ A JWT cannot be revoked before it expires; the short lifetime limits the risk, and the role is checked again in the database for admin actions.
+- ➖ A JWT cannot be revoked before it expires; the short lifetime limits the risk. The role is read from the token, so a role change takes effect at the next sign-in.
 - ➖ A page reload needs a new sign-in or a refresh flow; a refresh token in an `HttpOnly` cookie can be added later.
 
 ## ADR-08 React single-page application served by Nginx
@@ -153,3 +161,33 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ No cloud account is needed, and it works with the one-command start-up (NFR-20).
 - ➖ Files live on one host, so the volume must be included in backups.
 - ➖ It does not scale across several hosts. Because access goes through the storage interface, an object storage adapter can replace it without changing the Content module.
+
+## ADR-10 Repository interfaces with a shared unit of work
+
+**Context:** The first sprints kept the data in memory, and the final version stores it in PostgreSQL (#214). Confirming a booking changes the Bookings and the Wallet modules, and both changes must be saved together (NFR-07), but a module may not use the tables of another one (ADR-01). Unit tests should not need a database.
+
+**Options:** (a) call Prisma directly from the services; (b) pass the open transaction as a parameter through every service method; (c) give each module a repository interface and share the open transaction through a unit of work.
+
+**Decision:** (c). Each module has a repository interface with a PostgreSQL and an in-memory version; `DATABASE_URL` chooses which one is used. `UnitOfWork.run` opens one database transaction and keeps it in Node's `AsyncLocalStorage`, so every repository called inside it joins the same transaction.
+
+**Trade-offs:**
+
+- ➕ The business rules do not depend on Prisma, and the unit tests run without a database.
+- ➕ A booking change, its ledger entries and the audit entry are saved together although three modules write them.
+- ➖ The transaction is not visible in the method signatures, so a developer has to know that `UnitOfWork.run` opens it.
+- ➖ Two versions of every repository must behave the same. CI runs the API tests against both.
+- ➖ Without `DATABASE_URL` the API starts with in-memory data and only logs a warning. Docker Compose always sets it.
+
+## ADR-11 Sign-in session kept in `localStorage`
+
+**Context:** ADR-07 planned to keep the access token in memory. Then every page reload signs the user out, and there is no refresh token to sign in again.
+
+**Options:** (a) keep the token in memory; (b) keep the session in `localStorage`; (c) add a refresh token in an `HttpOnly` cookie.
+
+**Decision:** (b). This replaces the last sentence of the ADR-07 decision. The rest of ADR-07 is unchanged.
+
+**Trade-offs:**
+
+- ➕ The user stays signed in after a page reload, and the API needs no session or refresh endpoint.
+- ➖ A script injected into the page could read the token. React escapes the text that users write, and the token expires after `JWT_TTL_MINUTES`.
+- ➖ Option (c) is safer but needs new endpoints and cookie handling; it is the next step if the platform is developed further.

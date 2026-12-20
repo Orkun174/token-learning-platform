@@ -443,6 +443,7 @@ export class BookingsService {
    * - `RESOLVED_RELEASE` -> `ESCROW_RELEASE` to educator, booking `COMPLETED`
    * - `RESOLVED_REFUND`  -> `ESCROW_REFUND` to pupil, booking `CANCELLED`
    * - `NO_SHOW`          -> `ESCROW_REFUND` to pupil, booking `NO_SHOW`
+   * Only an admin resolves disputes, so the ledger entry is created by `ADMIN`.
    */
   resolveDisputedBooking(
     bookingId: string,
@@ -474,6 +475,7 @@ export class BookingsService {
           booking.educatorId,
           booking.id,
           booking.tokenCost,
+          'ADMIN',
         );
         nextStatus = 'COMPLETED';
       } else {
@@ -481,6 +483,7 @@ export class BookingsService {
           booking.pupilId,
           booking.id,
           booking.tokenCost,
+          'ADMIN',
         );
         nextStatus = decision === 'NO_SHOW' ? 'NO_SHOW' : 'CANCELLED';
       }

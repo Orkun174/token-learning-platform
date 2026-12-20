@@ -67,6 +67,8 @@ export interface UsersRepository {
    * #199). Users without a slot, or unknown ids, are not in the map.
    */
   listAvailability(userIds: string[]): Promise<Map<string, AvailabilitySlot[]>>;
+  /** Changes the role of a user (ADMIN_IDENTITIES) and returns the user. */
+  setRole(userId: string, role: UserRole): Promise<UserRecord>;
 }
 
 function copyUser(user: UserRecord): UserRecord {
@@ -167,6 +169,15 @@ export class InMemoryUsersRepository implements UsersRepository {
       }
     }
     return Promise.resolve(result);
+  }
+
+  setRole(userId: string, role: UserRole): Promise<UserRecord> {
+    const user = this.usersById.get(userId);
+    if (!user) {
+      return Promise.reject(new Error(`User ${userId} was not found`));
+    }
+    user.role = role;
+    return Promise.resolve(copyUser(user));
   }
 
   private key(identity: ProviderIdentity): string {
@@ -293,6 +304,15 @@ export class PrismaUsersRepository implements UsersRepository {
       result.set(row.userId, slots);
     }
     return result;
+  }
+
+  async setRole(userId: string, role: UserRole): Promise<UserRecord> {
+    const user = await this.prisma.db.user.update({
+      where: { id: userId },
+      data: { role },
+      include: WITH_AVAILABILITY,
+    });
+    return this.toRecord(user);
   }
 
   private toRecord(user: {

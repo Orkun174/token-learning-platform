@@ -204,12 +204,16 @@ export class StubProviderVerifier extends ProviderVerifier {
         invalidProviderToken('The OAuth provider token is invalid or expired'),
       );
     }
-    const subject = createHash('sha256')
-      .update(`${provider}:${token}`)
-      .digest('hex')
-      .slice(0, 16);
-    return Promise.resolve({ provider, subject });
+    return Promise.resolve({ provider, subject: stubSubject(provider, token) });
   }
+}
+
+/** The account id the stub verifier gives a token: the same token, the same user. */
+export function stubSubject(provider: AuthProvider, token: string): string {
+  return createHash('sha256')
+    .update(`${provider}:${token}`)
+    .digest('hex')
+    .slice(0, 16);
 }
 
 export function createProviderVerifier(

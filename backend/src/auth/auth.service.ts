@@ -1,4 +1,10 @@
-import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { AuthTokenService, UserRole } from '../common/auth/auth-token.service';
 import { ProblemException } from '../common/problem.exception';
 import {
@@ -7,6 +13,7 @@ import {
   type UnitOfWork,
 } from '../database/unit-of-work';
 import { WalletService } from '../wallet/wallet.service';
+import { ADMIN_IDENTITIES, identityKey } from './admin-identities';
 import { AuthProvider, ProviderVerifier } from './provider-verifier';
 import {
   InMemoryUsersRepository,
@@ -33,8 +40,10 @@ const VALID_PROVIDERS: ReadonlySet<string> = new Set(['google', 'github']);
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly usersRepo: UsersRepository;
   private readonly unitOfWork: UnitOfWork;
+  private readonly adminIdentities: ReadonlySet<string>;
 
   constructor(
     private readonly authTokenService: AuthTokenService,
@@ -42,9 +51,13 @@ export class AuthService {
     private readonly providerVerifier: ProviderVerifier,
     @Optional() @Inject(USERS_REPOSITORY) usersRepo?: UsersRepository,
     @Optional() @Inject(UNIT_OF_WORK) unitOfWork?: UnitOfWork,
+    @Optional()
+    @Inject(ADMIN_IDENTITIES)
+    adminIdentities?: ReadonlySet<string>,
   ) {
     this.usersRepo = usersRepo ?? new InMemoryUsersRepository();
     this.unitOfWork = unitOfWork ?? new InMemoryUnitOfWork();
+    this.adminIdentities = adminIdentities ?? new Set();
   }
 
   /**
@@ -92,6 +105,18 @@ export class AuthService {
       });
       user = result.saved;
       isNewUser = result.granted;
+    }
+
+    // ADMIN_IDENTITIES: a listed account becomes an administrator when it
+    // signs in, also after the database was reset.
+    if (
+      user.role !== 'ADMIN' &&
+      this.adminIdentities.has(identityKey(identity))
+    ) {
+      user = await this.usersRepo.setRole(user.id, 'ADMIN');
+      this.logger.log(
+        `User ${user.id} was given the ADMIN role (ADMIN_IDENTITIES)`,
+      );
     }
 
     const accessToken = this.authTokenService.sign({

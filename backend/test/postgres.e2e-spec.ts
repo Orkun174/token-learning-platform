@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { stubSubject } from '../src/auth/provider-verifier';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { PrismaService } from '../src/database/prisma.service';
 import { resetDatabase } from './database';
@@ -11,6 +12,7 @@ import { resetDatabase } from './database';
 interface SessionBody {
   accessToken: string;
   userId: string;
+  role: 'USER' | 'ADMIN';
   isNewUser: boolean;
 }
 
@@ -218,5 +220,93 @@ describeWithDatabase('PostgreSQL storage (e2e, #214)', () => {
       tokenBalance: 10,
       heldTokens: 0,
     });
+  });
+
+  it('signs the demo admin in as ADMIN again after a reset and records its dispute refund as ADMIN', async () => {
+    const app = apps[0];
+    const prisma = app.get(PrismaService).root;
+    expect((await signIn(app, 'demo-admin')).role).toBe('ADMIN');
+
+    // The database is emptied; the next sign-in creates the admin again.
+    await resetDatabase(app);
+    const admin = await signIn(app, 'demo-admin');
+    expect(admin).toMatchObject({ role: 'ADMIN', isNewUser: true });
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: admin.userId } }))
+        .role,
+    ).toBe('ADMIN');
+
+    // A lesson that has started, so the pupil can open a dispute.
+    const educator = await signIn(app, 'gho_pg_educator');
+    const pupil = await signIn(app, 'gho_pg_pupil');
+    const lesson = await request(app.getHttpServer())
+      .post('/api/lessons')
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .send({
+        subject: 'Disputes',
+        level: 'BEGINNER',
+        durationMinutes: 60,
+        price: 5,
+      })
+      .expect(201);
+    const booking = await request(app.getHttpServer())
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .send({
+        lessonId: (lesson.body as { id: string }).id,
+        startsAt: new Date(Date.now() + 400).toISOString(),
+      })
+      .expect(201);
+    const bookingId = (booking.body as { id: string }).id;
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/confirm`)
+      .set('Authorization', `Bearer ${educator.accessToken}`)
+      .expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const dispute = await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/disputes`)
+      .set('Authorization', `Bearer ${pupil.accessToken}`)
+      .send({ reason: 'EDUCATOR_ABSENT' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(
+        `/api/admin/disputes/${(dispute.body as { id: string }).id}/resolution`,
+      )
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .send({ decision: 'RESOLVED_REFUND' })
+      .expect(200);
+
+    const refund = await prisma.ledgerTransaction.findFirstOrThrow({
+      where: { type: 'ESCROW_REFUND', bookingId },
+    });
+    expect(refund.createdBy).toBe('ADMIN');
+    expect(await balance(app, pupil.accessToken)).toMatchObject({
+      tokenBalance: 10,
+      heldTokens: 0,
+    });
+  });
+
+  it('gives the accounts in ADMIN_IDENTITIES the ADMIN role and no one else', async () => {
+    const saved = process.env.ADMIN_IDENTITIES;
+    process.env.ADMIN_IDENTITIES = `github:${stubSubject('github', 'gho_pg_boss')}`;
+    try {
+      const app = await startApp();
+      const user = await signIn(app, 'gho_pg_staff');
+      expect(user.role).toBe('USER');
+
+      const boss = await signIn(app, 'gho_pg_boss');
+      expect(boss.role).toBe('ADMIN');
+      await request(app.getHttpServer())
+        .get('/api/admin/disputes')
+        .set('Authorization', `Bearer ${boss.accessToken}`)
+        .expect(200);
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ADMIN_IDENTITIES;
+      } else {
+        process.env.ADMIN_IDENTITIES = saved;
+      }
+    }
   });
 });

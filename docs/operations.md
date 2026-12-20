@@ -52,4 +52,21 @@ scripts/restore.sh backups/<timestamp>  # replaces the current data with that ba
 | Data is deleted or corrupted | Restore the last backup | `scripts/restore.sh backups/<timestamp>` |
 | The host restarts | Docker starts every service again in dependency order | `docker compose ps` after the reboot |
 
-`scripts/recovery-check.sh` runs the first three scenarios on a running system. It writes test data, backs it up, deletes it, restores it, crashes the API, recreates the database container, and checks the result of each step. CI runs it on every pull request in the **Docker – compose build and smoke test** job. Run it before the demo to show the recovery steps live.
+`scripts/recovery-check.sh` runs the first three scenarios on a running system with real bookings and ledger entries:
+
+1. If the API accepts stub sign-in (`AUTH_PROVIDER_MODE=stub`), an educator publishes a lesson and a pupil books it, and the confirmation holds 5 of the pupil's 10 welcome tokens in escrow. Otherwise the script uses the data already in the database, which must contain at least one booking.
+2. It records every booking with its status and the balance of every wallet account, backs up, empties all application tables, restores the backup, and checks that the bookings, the balances and an uploaded file are back.
+3. It crashes the API and, once Docker has restarted it, checks the data again, and the pupil's balance and booking through the API.
+4. It recreates the database container and checks the data once more.
+
+Each step prints `OK` or stops with `FAILED` and the difference. The backup is written to `backups/recovery-check-<time>/` and deleted only when every check has passed. If a step fails, for example the restore after the tables were emptied, the backup is kept and the script prints the `scripts/restore.sh` command that puts the data back. CI runs it on every pull request in the **Browser E2E – booking and wallet** job, after the browser tests, against the test stack of [e2e/README.md](../e2e/README.md). The data from step 1 stays in the database.
+
+To show it in the demo, run it after the main scenario, when the database holds the demo bookings:
+
+```sh
+scripts/recovery-check.sh
+```
+
+The script reaches the API at `https://localhost:${HTTPS_PORT:-443}/api`; set `API_URL` if it runs elsewhere.
+
+With the short demo settings of [demo-scenario.md](demo-scenario.md) (`DISPUTE_WINDOW_HOURS=0.05`), the worker can complete a booking while the script runs. The comparison then reports the new `COMPLETED` status and the payment as a difference, which is not data loss. Run the check when no demo lesson is about to end, or after step 12 has happened.

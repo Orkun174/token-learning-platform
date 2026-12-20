@@ -97,8 +97,9 @@ export class PrismaLedgerRepository implements LedgerRepository {
     assertBalancedTransaction(input);
     await this.ensurePlatformWallet();
 
-    // Lock the wallets in a fixed order so concurrent transactions cannot deadlock.
-    const walletIds = [...new Set(input.entries.map((e) => e.walletId))].sort();
+    // ORDER BY locks the wallets in a fixed order, so concurrent transactions
+    // cannot deadlock.
+    const walletIds = [...new Set(input.entries.map((e) => e.walletId))];
     const wallets = await db.$queryRaw<Array<{ id: string; kind: WalletKind }>>`
       SELECT id, kind FROM wallets
       WHERE id IN (${Prisma.join(walletIds)})

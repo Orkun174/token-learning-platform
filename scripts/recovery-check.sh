@@ -17,7 +17,8 @@
 # 3. Recreates the db container and checks the record again (volume).
 #
 # API_URL defaults to https://localhost:${HTTPS_PORT:-443}/api. The data made
-# in step 0 stays in the database afterwards.
+# in step 0 stays in the database afterwards. The backup is written to
+# backups/recovery-check-<time>/ and deleted only when every check passed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -100,8 +101,24 @@ check_pupil() { # step name
   echo "OK: the API shows the pupil 5 available and 5 held tokens and the booking CONFIRMED ($1)"
 }
 
-backup_root="$(mktemp -d)"
-trap 'rm -rf "$backup_root"; docker compose exec -T api rm -f /app/uploads/recovery-check.txt >/dev/null 2>&1 || true' EXIT
+# The backup stays on disk until every check has passed. If a step fails,
+# for example the restore after the tables were emptied, the path and the
+# command that puts the data back are printed.
+backup_root="backups/recovery-check-$(date +%Y%m%d-%H%M%S)"
+backup=""
+finish() {
+  local status=$?
+  docker compose exec -T api rm -f /app/uploads/recovery-check.txt >/dev/null 2>&1 || true
+  if [ "$status" -eq 0 ]; then
+    rm -rf "$backup_root"
+  elif [ -n "$backup" ]; then
+    echo "The backup made by this check is kept in $backup" >&2
+    echo "To put the data back: scripts/restore.sh $backup" >&2
+  else
+    rm -rf "$backup_root"
+  fi
+}
+trap finish EXIT
 
 echo "== 0. Real data"
 pupil=""

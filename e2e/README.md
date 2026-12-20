@@ -11,7 +11,9 @@ to 10 and adds one refund for the same booking.
 The **Browser E2E – booking and wallet** job in the CI workflow runs the same
 commands on every pull request. The JUnit report and the failure screenshots
 are in the `test-results-browser-e2e` artifact, and the test cases are in the
-**Browser E2E test report** of the run summary.
+**Browser E2E test report** of the run summary. After the tests the job runs
+`scripts/recovery-check.sh` against the same stack (see
+[operations.md](../docs/operations.md#5-recovery)).
 
 ## Run locally
 

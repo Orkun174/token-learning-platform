@@ -231,11 +231,6 @@ jobs:
           sql "DELETE FROM users WHERE id = 'ci-restart';"
           echo "### Database migrations applied on start-up ($expected), none repeated after a restart" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Backup, restore and crash recovery (#171)
-        run: |
-          scripts/recovery-check.sh
-          echo "### Backup, restore and recovery checks passed" >> "$GITHUB_STEP_SUMMARY"
-
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
@@ -273,6 +268,25 @@ jobs:
 
       - name: Browser tests
         run: npm test --prefix e2e
+
+      # Runs here because this stack accepts stub sign-in, so the check can
+      # book a lesson through the API (#229). The browser tests left their
+      # bookings and ledger entries in the database as well.
+      - name: Backup, restore and crash recovery with real data (#229)
+        env:
+          COMPOSE_PROJECT_NAME: tlp-e2e
+          COMPOSE_FILE: docker-compose.yml:e2e/compose.test.yml
+          API_URL: https://127.0.0.1:8443/api
+        run: |
+          set -o pipefail
+          cp .env.example .env
+          scripts/recovery-check.sh | tee recovery-check.log
+          {
+            echo "### Backup, restore and crash recovery with real data"
+            echo '```'
+            cat recovery-check.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test results
         if: always()

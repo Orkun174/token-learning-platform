@@ -162,16 +162,16 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 | US-05 | #123 | Alperen | Implemented |
 | US-06 | #113 | Onur | Implemented |
 | US-07 | #114 | Onur | Implemented |
-| US-08 | #115 | Onur | Implemented; the date filter is open (#199) |
+| US-08 | #115 | Onur | Implemented; the date filter uses the weekly availability (#199) |
 | US-09 | #116 | Alperen | Implemented |
 | US-10 | #117 | Alperen | Implemented |
 | US-11 | #119 | Arda | Implemented |
 | US-12 | #118 | Arda | Implemented |
 | US-15 | #121 | Orkun | Implemented; the web button is part of #217 |
-| US-02 | #126 | Onur | In scope, not implemented yet |
-| US-13 | #120 | Alperen | In scope, not implemented yet |
-| US-14 | #124 | Alperen | In scope, not implemented yet |
-| US-17 | #122 | Alperen | In scope, not implemented yet |
+| US-02 | #126 | Onur | Partly implemented; the API is done, the profile screen is part of #237 |
+| US-13 | #120 | Alperen | Implemented |
+| US-14 | #124 | Alperen | Partly implemented; the API is done, the administrator screen is part of #237 |
+| US-17 | #122 | Alperen | Implemented |
 | US-16 | #125 | Orkun | Out of scope |
 | US-18 | #127 | Onur | Out of scope |
 | US-19 | #128 | Arda | Out of scope |
@@ -196,3 +196,4 @@ These ideas are not part of the final scope. They are kept here so that the team
 
 - **Overlapping bookings.** The database blocks two bookings with the same start time for one educator. Two requests at 10:00 and 10:30 for the same educator can both be accepted if they arrive at the same moment. This is rare and does not affect the demo.
 - **Weekly availability only.** An educator sets a weekly pattern (day and time), not single dates. The date search hides educators who are not available on that day.
+- **One time zone.** The weekly availability is read in one zone for everyone (`Europe/Istanbul`, set with `AVAILABILITY_TIME_ZONE`), so a user in another zone sees the times of that zone.

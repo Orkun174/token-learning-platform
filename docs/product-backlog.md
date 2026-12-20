@@ -179,3 +179,20 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 | US-21 | #130 | Berat | Out of scope |
 
 The out of scope stories have Could priority. The main user journey does not need them and there is not enough time before the final deadline of December 27, 2026.
+
+## 8. Future work and known limitations
+
+These ideas are not part of the final scope. They are kept here so that the team can explain what comes next. Issue #230 tracks this list.
+
+### Future work
+
+- **Invite a friend.** A user invites a friend with a referral link and both receive tokens.
+- **Dark mode.** The web app has one light theme now.
+- **Own video link.** Lessons use a Jitsi Meet room. An educator could enter their own Zoom or Google Meet link instead.
+- **Messaging screen.** US-20 has an API, but no screen yet.
+- **The out of scope stories.** US-16, US-18, US-19 and US-21 stay in the backlog with Could priority.
+
+### Known limitations
+
+- **Overlapping bookings.** The database blocks two bookings with the same start time for one educator. Two requests at 10:00 and 10:30 for the same educator can both be accepted if they arrive at the same moment. This is rare and does not affect the demo.
+- **Weekly availability only.** An educator sets a weekly pattern (day and time), not single dates. The date search hides educators who are not available on that day.

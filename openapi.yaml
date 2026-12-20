@@ -138,12 +138,19 @@ paths:
         - in: query
           name: from
           required: false
-          description: Only listings with an available slot at or after this time
+          description: >-
+            Only listings whose educator has a weekly availability slot that
+            overlaps the range from `from` to `to`. The slots are read in the
+            platform time zone (`AVAILABILITY_TIME_ZONE`, Europe/Istanbul by
+            default). An educator without any slot is not found when `from` or
+            `to` is given. With only `from`, the range is one week from it.
           schema: { type: string, format: date-time }
         - in: query
           name: to
           required: false
-          description: Only listings with an available slot before this time
+          description: >-
+            The end of the range, see `from`. With only `to`, the range is the
+            week before it. A `to` earlier than `from` returns 400.
           schema: { type: string, format: date-time }
         - in: query
           name: maxPrice

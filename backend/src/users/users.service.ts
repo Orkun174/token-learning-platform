@@ -5,7 +5,7 @@ import {
   type ProfileChanges,
   type UserRecord,
   type UsersRepository,
-} from '../auth/users.repository';
+} from './users.repository';
 import type { UserRole } from '../common/auth/auth-token.service';
 import { ProblemException } from '../common/problem.exception';
 import { RatingsSummaryService } from '../ratings/ratings-summary.service';

@@ -12,7 +12,7 @@ import {
   InMemoryUsersRepository,
   USERS_REPOSITORY,
   type UsersRepository,
-} from './users.repository';
+} from '../users/users.repository';
 
 export type { AuthProvider } from './provider-verifier';
 

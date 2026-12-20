@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import { InMemoryUsersRepository } from '../auth/users.repository';
+import { InMemoryUsersRepository } from './users.repository';
 import { ProblemException } from '../common/problem.exception';
 import type { RatingsSummaryService } from '../ratings/ratings-summary.service';
 import { UsersController } from './users.controller';

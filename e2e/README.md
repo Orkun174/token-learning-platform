@@ -13,7 +13,11 @@ commands on every pull request. The JUnit report and the failure screenshots
 are in the `test-results-browser-e2e` artifact, and the test cases are in the
 **Browser E2E test report** of the run summary. After the tests the job runs
 `scripts/recovery-check.sh` against the same stack (see
-[operations.md](../docs/operations.md#5-recovery)).
+[operations.md](../docs/operations.md#5-recovery)) and the
+[PostgreSQL integration tests](../integration/README.md#in-ci).
+
+In CI a failed browser test runs once more. If it passes the second time, the
+log lists it as flaky and the job continues.
 
 ## Run locally
 

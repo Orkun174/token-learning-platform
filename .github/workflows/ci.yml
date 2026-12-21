@@ -2,7 +2,7 @@ name: CI
 
 # Lint, build and unit tests with a 50% coverage gate for the API and the
 # web application (#158, #159), a Docker Compose smoke test (#157) and the
-# browser end-to-end tests against the Compose set-up (#222).
+# browser and PostgreSQL integration tests against the Compose set-up (#222).
 on:
   pull_request:
     branches: [develop, main]
@@ -265,6 +265,8 @@ jobs:
     env:
       # Its own project, volumes and port 8443, as described in e2e/README.md.
       COMPOSE: docker compose -p tlp-e2e --env-file .env.example -f docker-compose.yml -f e2e/compose.test.yml
+      # The integration tests have their own project and port 8300 (integration/README.md).
+      COMPOSE_DB: docker compose -p tlp-db-integration --env-file .env.example -f docker-compose.yml -f integration/compose.test.yml
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -284,6 +286,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Start the test stack
+        id: stack
         run: $COMPOSE up -d --build --wait --wait-timeout 180
 
       - name: Browser tests
@@ -308,6 +311,42 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Part of this job because the images are already built and pulled here,
+      # and the check is required. It runs after the browser tests: starting
+      # containers changes the network, which can break a page load. It also
+      # runs when they fail, so both reports are always there.
+      - name: PostgreSQL integration tests (#220)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -e
+          $COMPOSE_DB up -d --build --wait --wait-timeout 180 db api worker
+          mkdir -p integration/reports
+          result=0
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=integration/reports/postgres.xml \
+            integration/postgres.test.mjs || result=$?
+          # Node writes no <testsuite>, and the report step finds no tests without one.
+          sed -i -e 's#^<testsuites>#<testsuites><testsuite name="PostgreSQL integration tests">#' \
+            -e 's#^</testsuites>#</testsuite></testsuites>#' integration/reports/postgres.xml
+          exit $result
+
+      - name: Upload integration test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-integration
+          path: integration/reports/
+          if-no-files-found: ignore
+
+      - name: Publish integration test report
+        if: always() && hashFiles('integration/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: PostgreSQL integration test report
+          path: integration/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -327,8 +366,12 @@ jobs:
 
       - name: Show logs on failure
         if: failure()
-        run: $COMPOSE logs --no-color
+        run: |
+          $COMPOSE logs --no-color
+          $COMPOSE_DB logs --no-color
 
-      - name: Stop the test stack
+      - name: Stop the test stacks
         if: always()
-        run: $COMPOSE down -v
+        run: |
+          $COMPOSE down -v
+          $COMPOSE_DB down -v

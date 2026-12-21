@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
 
 const SAMPLE_LESSON = {
@@ -24,6 +24,11 @@ describe("Token Learning Platform Web MVP", () => {
     window.localStorage.clear()
     window.history.replaceState({}, "", "/")
     vi.restoreAllMocks()
+    vi.stubEnv("VITE_AUTH_PROVIDER_MODE", "stub")
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it("renders sign-in screen and displays backend Problem code on 401", async () => {

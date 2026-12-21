@@ -67,14 +67,16 @@ export function SignInView({
         <strong>10 starter tokens</strong> in their double-entry wallet.
       </div>
       <div className="oauth-actions">
-        <button
-          className="btn btn-google"
-          type="button"
-          disabled={busy}
-          onClick={() => void submitLogin("google")}
-        >
-          Continue with Google
-        </button>
+        {stubMode ? (
+          <button
+            className="btn btn-google"
+            type="button"
+            disabled={busy}
+            onClick={() => void submitLogin("google")}
+          >
+            Continue with Google
+          </button>
+        ) : null}
         <button
           className="btn btn-github"
           type="button"
@@ -85,35 +87,45 @@ export function SignInView({
         </button>
       </div>
       {stubMode ? (
-        <div className="demo-actions" role="group" aria-label="Demo accounts">
-          <button
-            className="btn btn-demo"
-            type="button"
-            disabled={busy}
-            onClick={() => void submitLogin("github", "demo-pupil")}
-          >
-            Demo Pupil
-          </button>
-          <button
-            className="btn btn-demo"
-            type="button"
-            disabled={busy}
-            onClick={() => void submitLogin("github", "demo-educator")}
-          >
-            Demo Educator
-          </button>
-        </div>
+        <>
+          <div className="demo-actions" role="group" aria-label="Demo accounts">
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-pupil")}
+            >
+              Demo Pupil
+            </button>
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-educator")}
+            >
+              Demo Educator
+            </button>
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-admin")}
+            >
+              Demo Admin
+            </button>
+          </div>
+          <form className="token-form" onSubmit={handleFormSubmit}>
+            <label htmlFor="oauth-token-input">OAuth Provider Access Token</label>
+            <input
+              id="oauth-token-input"
+              type="text"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="Paste Google or GitHub OAuth token"
+            />
+          </form>
+        </>
       ) : null}
-      <form className="token-form" onSubmit={handleFormSubmit}>
-        <label htmlFor="oauth-token-input">OAuth Provider Access Token</label>
-        <input
-          id="oauth-token-input"
-          type="text"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="Paste Google or GitHub OAuth token"
-        />
-      </form>
       {error ? (
         <p className="error-banner" role="alert">
           {error}

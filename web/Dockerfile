@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Set to "stub" by docker-compose.demo.yml to show the demo sign-in buttons.
+ARG VITE_AUTH_PROVIDER_MODE
 RUN npm run build
 
 FROM public.ecr.aws/docker/library/nginx:1.29-alpine AS runtime

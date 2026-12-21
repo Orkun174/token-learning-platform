@@ -43,7 +43,10 @@ services:
     build: ./backend
     image: ${API_IMAGE:-token-learning-api:local}
     restart: unless-stopped
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # Only the api exchanges the GitHub sign-in code, so the worker does not get it.
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
     volumes:
       - uploads:/app/uploads
     # edge gives outbound HTTPS (OAuth token checks, video, SMTP); no ports are published.

@@ -76,6 +76,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 | `JWT_TTL_MINUTES` | api | `60` | Lifetime of an access token |
 | `GOOGLE_CLIENT_ID` | api | (from the provider) | OAuth sign-in; Google tokens issued to other applications are rejected. In production `GOOGLE_CLIENT_ID` is required for Google sign-in: without it Google sign-in is turned off (503) and GitHub sign-in still works |
 | `GITHUB_CLIENT_ID` | api | (from the provider) | Not read yet: the API checks a GitHub token by calling `GET https://api.github.com/user` with it |
+| `GITHUB_CLIENT_SECRET` | api | (from the provider) | Secret of the GitHub OAuth App, for the sign-in of #218. Not read yet. It is passed to `api` only, never to the web application |
 | `AUTH_PROVIDER_MODE` | api | `oauth` or `stub` | `oauth` checks sign-in tokens with Google and GitHub (always used in production); `stub` accepts any token except `invalid…`/`expired…` for local runs and tests (default outside production) |
 | `VIDEO_PROVIDER` | api | `jitsi` or `stub` | Chooses the meeting adapter. `jitsi` gives every confirmed booking its own room on meet.jit.si; no API key is needed, but the person who opens the room first signs in there with Google, GitHub or Facebook. `stub` (default when unset) returns an address that does not open, for tests and offline work |
 | `EMAIL_PROVIDER` | api, worker | `stub` or `smtp` | Chooses the email adapter. Not read yet (US-16) |

@@ -37,7 +37,7 @@ export function App() {
   const [bookings, setBookings] = useState<Booking[]>([])
 
   const isGitHubCallback = window.location.pathname === "/auth/callback"
-
+   const isStubAuthMode = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
   useEffect(() => {
    const handlePopState = () => setRoute(resolveInitialRoute(session))
     window.addEventListener("popstate", handlePopState)
@@ -96,7 +96,7 @@ export function App() {
               setRoute("/sign-in")
             }}
           />
-        ) : !session ? <SignInView onAuthenticated={handleAuthenticated} /> : (
+       ) : !session ? <SignInView onAuthenticated={handleAuthenticated} stubMode={isStubAuthMode} /> : (
           <>
             {showWelcomeBanner ? (
               <div className="welcome-toast" role="status">

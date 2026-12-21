@@ -9,6 +9,9 @@ services:
     image: token-learning-api:e2e
   web:
     image: token-learning-web:e2e
+    build:
+      args:
+        VITE_AUTH_PROVIDER_MODE: stub
     ports: !override
       - "127.0.0.1:8443:443"
     volumes: !override

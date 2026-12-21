@@ -5,7 +5,37 @@ export type PriceIndicator = "BELOW_AVERAGE" | "AROUND_AVERAGE" | "ABOVE_AVERAGE
 export type LedgerEntryType = "WELCOME_GRANT" | "ESCROW_HOLD" | "ESCROW_RELEASE" | "ESCROW_REFUND" | "CONTENT_REWARD" | "ADMIN_CORRECTION"
 export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW" | "DISPUTED"
 export type DisputeReason = "EDUCATOR_ABSENT" | "LESSON_NOT_DELIVERED" | "OTHER"
-export type AppRoute = "/sign-in" | "/lessons" | "/lessons/new" | "/bookings" | "/wallet"
+export type AppRoute = "/sign-in" | "/lessons" | "/lessons/new" | "/bookings" | "/wallet" | "/profile" | "/admin"
+export type DisputeStatus = "OPEN" | "RESOLVED_REFUND" | "RESOLVED_RELEASE" | "REJECTED" | string
+export type DisputeResolutionAction = "REFUND" | "RELEASE" | "REJECT"
+
+export interface UserProfile {
+  id: string
+  email?: string | null
+  displayName?: string | null
+  bio?: string | null
+  role?: UserRole
+}
+
+export interface ProfileUpdateRequest {
+  displayName?: string
+  bio?: string
+}
+
+export interface Dispute {
+  id: string
+  bookingId: string
+  reason: DisputeReason
+  details?: string | null
+  status: DisputeStatus
+  createdAt?: string
+  resolvedAt?: string | null
+}
+
+export interface ResolveDisputeRequest {
+  action: DisputeResolutionAction
+  note?: string
+}
 
 export interface LoginRequest { provider: OAuthProvider; token: string }
 export interface AuthSession { accessToken: string; userId: string; role?: UserRole; isNewUser?: boolean }

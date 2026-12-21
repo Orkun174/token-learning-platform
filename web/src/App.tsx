@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
 import { ApiStatus } from "./components/ApiStatus"
 import { CreateLessonView } from "./components/CreateLessonView"
+import { GitHubCallbackView } from "./components/GitHubCallbackView"
 import { LessonDetailView } from "./components/LessonDetailView"
 import { LessonSearchView } from "./components/LessonSearchView"
 import { MyBookingsView } from "./components/MyBookingsView"
@@ -34,12 +35,18 @@ export function App() {
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
-
-  useEffect(() => {
-   const handlePopState = () => setRoute(resolveInitialRoute(session))
-    window.addEventListener("popstate", handlePopState)
-    return () => window.removeEventListener("popstate", handlePopState)
-  }, [session])
+const [isGitHubCallback, setIsGitHubCallback] = useState(
+    () => window.location.pathname === "/auth/callback",
+  )
+  const isStubAuthMode = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
+useEffect(() => {
+  const handlePopState = () => {
+    setIsGitHubCallback(window.location.pathname === "/auth/callback")
+    setRoute(resolveInitialRoute(session))
+  }
+  window.addEventListener("popstate", handlePopState)
+  return () => window.removeEventListener("popstate", handlePopState)
+}, [session])
 
   function navigate(nextRoute: AppRoute) {
     setSelectedLesson(null)
@@ -47,12 +54,13 @@ export function App() {
     if (window.location.pathname !== nextRoute) window.history.pushState({}, "", nextRoute)
   }
 
-  function handleAuthenticated(newSession: AuthSession) {
-    saveStoredSession(newSession)
-    setSession(newSession)
-    setShowWelcomeBanner(Boolean(newSession.isNewUser))
-    navigate("/lessons")
-  }
+function handleAuthenticated(newSession: AuthSession) {
+  saveStoredSession(newSession)
+  setSession(newSession)
+  setIsGitHubCallback(false)
+  setShowWelcomeBanner(Boolean(newSession.isNewUser))
+  navigate("/lessons")
+}
 
   function handleSignOut() {
     clearStoredSession()
@@ -85,7 +93,16 @@ export function App() {
         ) : null}
       </header>
       <main className="app-main">
-        {!session ? <SignInView onAuthenticated={handleAuthenticated} /> : (
+        {isGitHubCallback ? (
+          <GitHubCallbackView
+            onAuthenticated={handleAuthenticated}
+            onBackToSignIn={() => {
+              window.history.replaceState({}, "", "/sign-in")
+              setIsGitHubCallback(false)
+              setRoute("/sign-in")
+            }}
+          />
+       ) : !session ? <SignInView onAuthenticated={handleAuthenticated} stubMode={isStubAuthMode} /> : (
           <>
             {showWelcomeBanner ? (
               <div className="welcome-toast" role="status">

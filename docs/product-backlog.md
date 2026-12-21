@@ -190,7 +190,7 @@ These ideas are not part of the final scope. They are kept here so that the team
 - **Dark mode.** The web app has one light theme now.
 - **Own video link.** Lessons use a Jitsi Meet room. An educator could enter their own Zoom or Google Meet link instead.
 - **Messaging screen.** US-20 has an API, but no screen yet.
-- **Email notifications (US-16, #125).** A user receives an email when a booking is confirmed and before the lesson starts. The settings `EMAIL_PROVIDER`, `SMTP_URL` and `PUBLIC_BASE_URL` and the `mailpit` test inbox are already prepared, but the code does not read them yet.
+- **Email notifications (US-16, #125).** A user receives an email when a booking is confirmed and before the lesson starts. The settings `EMAIL_PROVIDER` and `SMTP_URL` and the `mailpit` test inbox are already prepared, but the code does not read them yet.
 - **The out of scope stories.** US-16, US-18, US-19 and US-21 stay in the backlog with Could priority.
 
 ### Known limitations

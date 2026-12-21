@@ -190,6 +190,7 @@ These ideas are not part of the final scope. They are kept here so that the team
 - **Dark mode.** The web app has one light theme now.
 - **Own video link.** Lessons use a Jitsi Meet room. An educator could enter their own Zoom or Google Meet link instead.
 - **Messaging screen.** US-20 has an API, but no screen yet.
+- **Email notifications (US-16, #125).** A user receives an email when a booking is confirmed and before the lesson starts. The settings `EMAIL_PROVIDER`, `SMTP_URL` and `PUBLIC_BASE_URL` and the `mailpit` test inbox are already prepared, but the code does not read them yet.
 - **The out of scope stories.** US-16, US-18, US-19 and US-21 stay in the backlog with Could priority.
 
 ### Known limitations
@@ -197,3 +198,4 @@ These ideas are not part of the final scope. They are kept here so that the team
 - **Overlapping bookings.** The database blocks two bookings with the same start time for one educator. Two requests at 10:00 and 10:30 for the same educator can both be accepted if they arrive at the same moment. This is rare and does not affect the demo.
 - **Weekly availability only.** An educator sets a weekly pattern (day and time), not single dates. The date search hides educators who are not available on that day.
 - **One time zone.** The weekly availability is read in one zone for everyone (`Europe/Istanbul`, set with `AVAILABILITY_TIME_ZONE`), so a user in another zone sees the times of that zone.
+- **No email notifications.** The system does not send emails, so a user is not told by email when a booking is confirmed (US-16). The booking status is shown on the "My bookings" screen of the web app. The email settings in `.env.example` are prepared for a later version.

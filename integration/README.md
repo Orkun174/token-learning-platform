@@ -25,6 +25,14 @@ The second run passed all seven tests (22.30 seconds, excluding stack setup).
 | TC-31 (ledger write) | Forced database failure leaves booking and ledger unchanged | Pass |
 | TC-31 (booking update) | Forced database failure leaves booking and ledger unchanged | Pass |
 
+## In CI
+
+The **Browser E2E – booking and wallet** job in the CI workflow runs the same
+commands on every pull request, after the browser tests. A failing test fails
+that required check. The JUnit report is in the `test-results-integration`
+artifact, and the test cases are in the **PostgreSQL integration test report**
+of the run summary.
+
 ## Run locally
 
 Use Node.js 24 and Docker Compose. Run the following commands from the
@@ -84,8 +92,6 @@ shared or production database. No application migration is changed.
 | Completed | 5 | 0 | 15 | ESCROW_HOLD, ESCROW_RELEASE |
 | Confirmation failed (TC-31) | 10 | 0 | 10 | None |
 
-## Final steps
+## Final step
 
-- The local integration suite has passed; review PR #265 and its CI checks.
-- Coordinate running this suite and publishing its JUnit report in CI (#222).
 - Include the verified results in the final test report (#223), including TC-31.

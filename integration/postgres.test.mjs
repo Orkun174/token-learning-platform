@@ -31,6 +31,8 @@ async function request(path, { session, method = 'GET', body, status = 200 } = {
   const response = await fetch(baseUrl + path, {
     method,
     headers: {
+      // Do not reuse a connection to the API process after a container restart.
+      Connection: 'close',
       ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
@@ -44,6 +46,24 @@ async function request(path, { session, method = 'GET', body, status = 200 } = {
     assert.equal(response.status, status, `${method} ${path}: ${data.code ?? response.status}`);
   }
   return data;
+}
+
+async function waitForApi() {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/health`, {
+        headers: { Connection: 'close' },
+        signal: AbortSignal.timeout(2_000),
+      });
+      const health = await response.json();
+      if (response.ok && health.status === 'ok') return;
+    } catch {
+      // The published Docker port may briefly be unavailable after a restart.
+    }
+    await delay(500);
+  }
+  assert.fail('API did not become reachable from the host after restart');
 }
 
 const login = (token) => request('/auth/login', { method: 'POST', body: { provider: 'google', token } });
@@ -225,6 +245,7 @@ test('DB-05: accounts, lessons, bookings and wallet survive an API restart', asy
   const beforeRestart = dbBooking(f.booking.id);
   compose(['restart', 'api']);
   compose(['up', '-d', '--no-build', '--wait', '--wait-timeout', '120', 'api']);
+  await waitForApi();
   const again = await login(f.pupilToken);
   assert.equal(again.userId, f.pupil.userId);
   assert.equal(again.isNewUser, false);

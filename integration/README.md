@@ -1,4 +1,4 @@
-# PostgreSQL integration tests (draft)
+# PostgreSQL integration tests
 
 Refs #220 and #200 (TC-31). The test suite uses HTTP requests to the real API
 and SQL queries against PostgreSQL. Only the OAuth provider uses the existing
@@ -6,26 +6,30 @@ test stub. The wallet, booking and database are not mocked.
 
 ## Status
 
-Draft prepared on December 17, 2026 against the existing API contract and
-PostgreSQL schema. Issue #214 is still open. Run and review the suite on the
-updated `develop` branch after the persistent stores are merged. The draft
-has not passed database integration tests yet.
+The suite was run on December 21, 2026 using the merged PostgreSQL stores
+from #214 and `develop` commit `ea0d043`. All seven tests passed against the
+private Docker Compose stack with PostgreSQL 16 and Node.js 24.
+
+The first run passed six tests. DB-05 failed with a connection reset just
+after the API restart. The test now closes each HTTP connection and waits
+for the API to be reachable from the host before checking persistence.
+The second run passed all seven tests (22.30 seconds, excluding stack setup).
 
 | Test | Expected result | Current result |
 | --- | --- | --- |
-| DB-01 | One welcome grant, saved user, searchable lesson and pending booking | Not run |
-| DB-02 | Confirmation holds 5 tokens; cancellation refunds them exactly once | Not run |
-| DB-03 | Pending booking cancellation adds no escrow transaction | Not run |
-| DB-04 | Expired dispute window causes completion and payment exactly once | Not run |
-| DB-05 | Login, listing, booking and wallet data survive API restart | Not run |
-| TC-31 (ledger write) | Forced database failure leaves booking and ledger unchanged | Not run |
-| TC-31 (booking update) | Forced database failure leaves booking and ledger unchanged | Not run |
+| DB-01 | One welcome grant, saved user, searchable lesson and pending booking | Pass |
+| DB-02 | Confirmation holds 5 tokens; cancellation refunds them exactly once | Pass |
+| DB-03 | Pending booking cancellation adds no escrow transaction | Pass |
+| DB-04 | Expired dispute window causes completion and payment exactly once | Pass |
+| DB-05 | Login, listing, booking and wallet data survive API restart | Pass |
+| TC-31 (ledger write) | Forced database failure leaves booking and ledger unchanged | Pass |
+| TC-31 (booking update) | Forced database failure leaves booking and ledger unchanged | Pass |
 
-## Run locally after #214
+## Run locally
 
-Use Node.js 24 and Docker Compose. Copy this `integration/` folder into the
-current repository root. Run the following commands from that root with
-Docker Desktop or another local Docker engine running. Port 8300 must be free.
+Use Node.js 24 and Docker Compose. Run the following commands from the
+repository root with Docker Desktop or another local Docker engine running.
+Port 8300 must be free.
 
 ```sh
 docker compose -p tlp-db-integration --env-file .env.example -f docker-compose.yml -f integration/compose.test.yml up -d --build --wait --wait-timeout 180 db api worker
@@ -35,8 +39,7 @@ node --test --test-reporter=spec --test-reporter-destination=stdout --test-repor
 
 The test runner needs Docker on `PATH` because it calls `psql` inside the test
 database container. It runs tests in order. Use a fresh or private test stack;
-do not share it between concurrent test runs. If the final implementation requires
-educator availability for booking, add a suitable slot to the test fixture.
+do not share it between concurrent test runs.
 
 If a test fails, keep the JUnit report and inspect the logs before stopping the
 test stack. Record the actual failure in the test report; do not mark it as passed.
@@ -83,8 +86,6 @@ shared or production database. No application migration is changed.
 
 ## Final steps
 
-- Recheck the paths, schema and fixture after #214 is merged.
-- Run the complete suite and the existing API, web and browser tests.
-- Review the actual results, then prepare the QA pull request for #220 and #200.
-- Coordinate CI integration with #222; attach the JUnit report in the final
-  test report (#223). Keep both issues open until their acceptance criteria pass.
+- The local integration suite has passed; review PR #265 and its CI checks.
+- Coordinate running this suite and publishing its JUnit report in CI (#222).
+- Include the verified results in the final test report (#223), including TC-31.

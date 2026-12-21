@@ -39,7 +39,7 @@ describe("Token Learning Platform Web MVP", () => {
     return Promise.reject(new Error(url));
   }));
   render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
   expect(await screen.findByText("Linear Algebra")).toBeInTheDocument();
   expect(screen.getByText(/10 starter tokens \(WELCOME_GRANT\)/i)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "View & Book" }));
@@ -83,7 +83,7 @@ it("fetches price suggestion and creates a new lesson listing", async () => {
       return Promise.reject(new Error(url))
     }))
     render(<App />)
-    fireEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }))
+   fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }))
     expect(await screen.findByText("Linear Algebra")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "My Bookings" }))
     expect(await screen.findByText(/bkg-9902/i)).toBeInTheDocument()

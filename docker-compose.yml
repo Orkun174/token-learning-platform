@@ -19,6 +19,7 @@ x-api-env: &api-env
   AUTO_COMPLETE_INTERVAL_SECONDS: ${AUTO_COMPLETE_INTERVAL_SECONDS:-60}
   REPEAT_LESSON_LIMIT: ${REPEAT_LESSON_LIMIT}
   REPEAT_LESSON_WINDOW_DAYS: ${REPEAT_LESSON_WINDOW_DAYS}
+  AVAILABILITY_TIME_ZONE: ${AVAILABILITY_TIME_ZONE:-Europe/Istanbul}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
 
 services:
@@ -64,8 +65,11 @@ services:
     restart: unless-stopped
     environment: *api-env
     networks: [internal, edge]
+    # The api container applies the migrations before it reports healthy.
     depends_on:
       db:
+        condition: service_healthy
+      api:
         condition: service_healthy
 
   web:

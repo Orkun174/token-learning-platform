@@ -26,7 +26,9 @@ export class LessonsController {
   constructor(private readonly lessonsService: LessonsService) {}
 
   @Get()
-  searchLessons(@Query() query: Record<string, unknown> = {}): LessonListing[] {
+  async searchLessons(
+    @Query() query: Record<string, unknown> = {},
+  ): Promise<LessonListing[]> {
     const subject = this.optionalText(query.subject, 'subject');
     const level = this.optionalText(query.level, 'level');
     if (level !== undefined && !LEVELS.includes(level as LessonLevel)) {
@@ -43,40 +45,45 @@ export class LessonsController {
     if (minRating !== undefined && (minRating < 0 || minRating > 5)) {
       throw this.badRequest('minRating must be from 0 to 5');
     }
-    this.checkDate(query.from, 'from');
-    this.checkDate(query.to, 'to');
+    const from = this.optionalDate(query.from, 'from');
+    const to = this.optionalDate(query.to, 'to');
+    if (from && to && from > to) {
+      throw this.badRequest('from must not be later than to');
+    }
 
-    return this.lessonsService.searchListings({
+    return await this.lessonsService.searchListings({
       subject,
       level: level as LessonLevel | undefined,
       maxPrice,
       minRating,
+      from,
+      to,
     });
   }
 
   @Post()
-  createLesson(
+  async createLesson(
     @CurrentUser() user: AuthenticatedUser,
     @Body() body?: Record<string, unknown>,
-  ): LessonListing {
-    return this.lessonsService.createListing(
+  ): Promise<LessonListing> {
+    return await this.lessonsService.createListing(
       user.userId,
       this.parseListing(body ?? {}),
     );
   }
 
   @Get('price-suggestion')
-  getPriceSuggestion(
+  async getPriceSuggestion(
     @Query('subject') subject?: string,
     @Query('level') level?: string,
-  ): PriceSuggestion {
+  ): Promise<PriceSuggestion> {
     if (typeof subject !== 'string' || subject.trim() === '') {
       throw this.badRequest('subject is required');
     }
     if (!LEVELS.includes(level as LessonLevel)) {
       throw this.badRequest('level must be BEGINNER, INTERMEDIATE or ADVANCED');
     }
-    return this.lessonsService.getPriceSuggestion(
+    return await this.lessonsService.getPriceSuggestion(
       subject.trim(),
       level as LessonLevel,
     );
@@ -132,15 +139,17 @@ export class LessonsController {
     return parsed;
   }
 
-  private checkDate(value: unknown, name: string): void {
+  private optionalDate(value: unknown, name: string): Date | undefined {
     const text = this.optionalText(value, name);
+    if (text === undefined) {
+      return undefined;
+    }
     const pattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-    if (
-      text !== undefined &&
-      (!pattern.test(text) || Number.isNaN(Date.parse(text)))
-    ) {
+    const date = new Date(text);
+    if (!pattern.test(text) || Number.isNaN(date.getTime())) {
       throw this.badRequest(`${name} must be a date-time`);
     }
+    return date;
   }
 
   private isIntegerBetween(

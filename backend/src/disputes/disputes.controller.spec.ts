@@ -17,7 +17,7 @@ describe('DisputesController (US-13)', () => {
     );
     const controller = new DisputesController(disputesService);
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId: 'edu-1',
       subject: 'Algorithms',
@@ -25,9 +25,9 @@ describe('DisputesController (US-13)', () => {
       durationMinutes: 60,
       price: 5,
     });
-    walletService.grantWelcomeBalance('pupil-1', 10);
+    await walletService.grantWelcomeBalance('pupil-1', 10);
 
-    const booking = bookingsService.createBooking('pupil-1', {
+    const booking = await bookingsService.createBooking('pupil-1', {
       lessonId: 'lsn-1',
       startsAt: new Date(Date.now() + 250).toISOString(),
     });

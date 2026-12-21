@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
+import { resetDatabase } from './database';
 
 describe('Lessons API (e2e)', () => {
   const url = '/api/lessons/price-suggestion';
@@ -16,6 +17,7 @@ describe('Lessons API (e2e)', () => {
 
     app = configureApp(moduleFixture.createNestApplication());
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {

@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
 import { LessonCompletionScheduler } from './../src/bookings/lesson-completion.scheduler';
 import { LessonsService } from './../src/lessons/lessons.service';
+import { resetDatabase } from './database';
 
 interface AuthSessionBody {
   accessToken: string;
@@ -34,6 +35,7 @@ describe('API (e2e)', () => {
     app = configureApp(moduleFixture.createNestApplication());
     lessonsService = moduleFixture.get(LessonsService);
     await app.init();
+    await resetDatabase(app);
   });
 
   afterEach(async () => {
@@ -60,7 +62,7 @@ describe('API (e2e)', () => {
       ).body as AuthSessionBody;
     const educator = await login('github', 'gho_us11_educator');
     const pupil = await login('google', 'goog_us11_pupil');
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Statistics',
       level: 'BEGINNER',
@@ -174,7 +176,7 @@ describe('API (e2e)', () => {
       });
 
     // 3. Register a lesson and request a booking (US-09)
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Algorithms',
       level: 'INTERMEDIATE',
@@ -300,7 +302,7 @@ describe('API (e2e)', () => {
     const educator = await login('github', 'gho_us12_educator');
     const pupil = await login('google', 'goog_us12_pupil');
 
-    const lesson = lessonsService.registerLesson({
+    const lesson = await lessonsService.registerLesson({
       educatorId: educator.userId,
       subject: 'Databases',
       level: 'BEGINNER',
@@ -417,14 +419,14 @@ describe('API (e2e)', () => {
       const educator = await signIn('gho_edu_errors');
       const pupil = await signIn('gho_pupil_errors');
       const auth = `Bearer ${pupil.accessToken}`;
-      const cheap = lessonsService.registerLesson({
+      const cheap = await lessonsService.registerLesson({
         educatorId: educator.userId,
         subject: 'Databases',
         level: 'BEGINNER',
         durationMinutes: 30,
         price: 1,
       });
-      const expensive = lessonsService.registerLesson({
+      const expensive = await lessonsService.registerLesson({
         educatorId: educator.userId,
         subject: 'Compilers',
         level: 'ADVANCED',
@@ -473,7 +475,7 @@ describe('API (e2e)', () => {
       const educator = await signIn('gho_edu_access');
       const pupil = await signIn('gho_pupil_access');
       const outsider = await signIn('gho_outsider_access');
-      const lesson = lessonsService.registerLesson({
+      const lesson = await lessonsService.registerLesson({
         educatorId: educator.userId,
         subject: 'Networks',
         level: 'INTERMEDIATE',
@@ -560,14 +562,14 @@ describe('API (e2e)', () => {
       const pupil = await signIn('gho_pupil_list');
       const outsider = await signIn('gho_outsider_list');
 
-      const educatorLesson = lessonsService.registerLesson({
+      const educatorLesson = await lessonsService.registerLesson({
         educatorId: educator.userId,
         subject: 'Algorithms',
         level: 'INTERMEDIATE',
         durationMinutes: 60,
         price: 4,
       });
-      const pupilLesson = lessonsService.registerLesson({
+      const pupilLesson = await lessonsService.registerLesson({
         educatorId: pupil.userId,
         subject: 'SQL',
         level: 'BEGINNER',

@@ -1,5 +1,10 @@
 # token-learning-platform
 
+**paresedu** is a peer-to-peer learning platform where students teach and learn from each other. Learners pay with tokens. The platform holds the tokens until the lesson is completed, then releases them to the educator, so both sides are protected. A suggested price is calculated from similar lessons.
+
+This is the SENG 321 Team 6 project. To run it: `cp .env.example .env && docker compose up -d`, then open <https://localhost>. Documentation is in [docs/](docs/README.md).
+
+The Turkish section below describes the team's development workflow.
 
 
 SENG 321 - Token Learning Platform (Geliştirici İş Akışı Rehberi)

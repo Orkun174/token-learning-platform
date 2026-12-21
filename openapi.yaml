@@ -138,12 +138,19 @@ paths:
         - in: query
           name: from
           required: false
-          description: Only listings with an available slot at or after this time
+          description: >-
+            Only listings whose educator has a weekly availability slot that
+            overlaps the range from `from` to `to`. The slots are read in the
+            platform time zone (`AVAILABILITY_TIME_ZONE`, Europe/Istanbul by
+            default). An educator without any slot is not found when `from` or
+            `to` is given. With only `from`, the range is one week from it.
           schema: { type: string, format: date-time }
         - in: query
           name: to
           required: false
-          description: Only listings with an available slot before this time
+          description: >-
+            The end of the range, see `from`. With only `to`, the range is the
+            week before it. A `to` earlier than `from` returns 400.
           schema: { type: string, format: date-time }
         - in: query
           name: maxPrice
@@ -945,14 +952,18 @@ components:
         bio: { type: string, maxLength: 500 }
         skills:
           type: array
-          description: Subjects the user can teach
-          items: { type: string, example: Linear Algebra }
+          description: Subjects the user can teach. Repeats are dropped.
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 50, example: Linear Algebra }
         interests:
           type: array
-          description: Subjects the user wants to learn
-          items: { type: string, example: Spanish }
+          description: Subjects the user wants to learn. Repeats are dropped.
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 50, example: Spanish }
         availability:
           type: array
+          description: Replaces the whole weekly availability; an empty list clears it
+          maxItems: 30
           items:
             $ref: '#/components/schemas/AvailabilitySlot'
 
@@ -974,11 +985,13 @@ components:
         ratingCount: { type: integer, minimum: 0, example: 12 }
 
     UserProfile:
-      description: The profile of the signed-in user; email is visible only to its owner
+      description: >-
+        The profile of the signed-in user. The email is left out when the
+        sign-in provider did not give one, and is visible only to its owner.
       allOf:
         - $ref: '#/components/schemas/PublicProfile'
         - type: object
-          required: [email, role]
+          required: [role]
           properties:
             email: { type: string, format: email }
             role:

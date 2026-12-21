@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { InMemoryAuditLogRepository } from '../audit/audit.repository';
+import { AuditService } from '../audit/audit.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { LessonsService } from '../lessons/lessons.service';
 import { LedgerStore } from '../wallet/ledger.store';
@@ -6,10 +8,11 @@ import { WalletService } from '../wallet/wallet.service';
 import { InMemoryDisputesRepository } from './disputes.repository';
 import { DisputesService } from './disputes.service';
 
-describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
+describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
   let lessonsService: LessonsService;
   let walletService: WalletService;
   let bookingsService: BookingsService;
+  let auditService: AuditService;
   let disputesRepo: InMemoryDisputesRepository;
   let disputesService: DisputesService;
 
@@ -23,14 +26,19 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
   const exactDeadline = new Date('2099-12-21T11:00:00.000Z');
   const afterDeadline = new Date('2099-12-21T11:00:01.000Z');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
+    auditService = new AuditService(new InMemoryAuditLogRepository());
     disputesRepo = new InMemoryDisputesRepository();
-    disputesService = new DisputesService(bookingsService, disputesRepo);
+    disputesService = new DisputesService(
+      bookingsService,
+      disputesRepo,
+      auditService,
+    );
 
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId,
       subject: 'Linear Algebra',
@@ -38,11 +46,11 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
       durationMinutes: 60,
       price: 6,
     });
-    walletService.grantWelcomeBalance(pupilId, 20);
+    await walletService.grantWelcomeBalance(pupilId, 20);
   });
 
   async function createConfirmedBooking() {
-    const booking = bookingsService.createBooking(pupilId, {
+    const booking = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt: slotStart,
     });
@@ -70,14 +78,16 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
       resolution: null,
       resolvedAt: null,
     });
-    expect(disputesRepo.findByBookingId(confirmed.id)?.id).toBe(dispute.id);
-    expect(disputesRepo.listAll()).toHaveLength(1);
+    expect((await disputesRepo.findByBookingId(confirmed.id))?.id).toBe(
+      dispute.id,
+    );
+    expect(await disputesRepo.list({ limit: 100 })).toHaveLength(1);
 
     // Booking is DISPUTED and tokens stay held in escrow
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(pupilId)).toEqual({
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect(await walletService.getBalance(pupilId)).toEqual({
       userId: pupilId,
       tokenBalance: 14,
       heldTokens: 6,
@@ -88,11 +98,11 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
       new Date('2099-12-25T00:00:00.000Z'),
     );
     expect(run.completed).toEqual([]);
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
-    expect(walletService.getBalance(pupilId).heldTokens).toBe(6);
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
+    expect((await walletService.getBalance(pupilId)).heldTokens).toBe(6);
   });
 
   it('rejects disputes opened before the lesson starts with 409 INVALID_STATUS_TRANSITION', async () => {
@@ -113,9 +123,9 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
     });
 
     // Booking stays CONFIRMED so it can still be cancelled before start
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'CONFIRMED',
-    );
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('CONFIRMED');
 
     // At exact start time, opening a dispute is allowed
     const dispute = await disputesService.openDispute(
@@ -208,14 +218,14 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
     if (completionOutcome.status === 'fulfilled') {
       expect(completionOutcome.value.completed).toHaveLength(0);
     }
-    expect(bookingsService.getBooking(pupilId, confirmed.id).status).toBe(
-      'DISPUTED',
-    );
-    expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
+    expect(
+      (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+    ).toBe('DISPUTED');
+    expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
   });
 
   it('rejects duplicate disputes, non-confirmed bookings, non-pupils, unknown bookings, and bad payloads', async () => {
-    const pending = bookingsService.createBooking(pupilId, {
+    const pending = await bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt: slotStart,
     });
@@ -289,6 +299,207 @@ describe('DisputesService (US-13 / T-23, T-24, BR-08, BR-13)', () => {
       ),
     ).rejects.toMatchObject({
       problem: { status: HttpStatus.CONFLICT, code: 'DISPUTE_ALREADY_EXISTS' },
+    });
+  });
+
+  describe('US-14 admin dispute resolution (T-31, T-32)', () => {
+    it('resolves RESOLVED_REFUND by refunding the pupil, cancelling booking, and logging audit', async () => {
+      const confirmed = await createConfirmedBooking();
+      const opened = await disputesService.openDispute(
+        pupilId,
+        confirmed.id,
+        { reason: 'LESSON_NOT_DELIVERED' },
+        exactStart,
+      );
+
+      const resolved = await disputesService.resolveDispute(
+        'adm-1',
+        opened.id,
+        {
+          decision: 'RESOLVED_REFUND',
+          note: '  Refund approved  ',
+        },
+      );
+
+      expect(resolved).toMatchObject({
+        id: opened.id,
+        status: 'RESOLVED_REFUND',
+        resolution: { decision: 'RESOLVED_REFUND', note: 'Refund approved' },
+      });
+      expect(resolved.resolvedAt).toBeTruthy();
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('CANCELLED');
+      expect(await walletService.getBalance(pupilId)).toEqual({
+        userId: pupilId,
+        tokenBalance: 20,
+        heldTokens: 0,
+      });
+      expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
+      expect(await auditService.listAll()).toHaveLength(1);
+      expect((await auditService.listAll())[0]).toMatchObject({
+        action: 'DISPUTE_RESOLVED',
+        actorType: 'ADMIN',
+        actorId: 'adm-1',
+        targetType: 'DISPUTE',
+        targetId: opened.id,
+      });
+    });
+
+    it('resolves RESOLVED_RELEASE by paying the educator, completing booking, and logging audit', async () => {
+      const confirmed = await createConfirmedBooking();
+      const opened = await disputesService.openDispute(
+        pupilId,
+        confirmed.id,
+        { reason: 'OTHER' },
+        exactStart,
+      );
+
+      const resolved = await disputesService.resolveDispute(
+        'adm-1',
+        opened.id,
+        {
+          decision: 'RESOLVED_RELEASE',
+        },
+      );
+
+      expect(resolved.status).toBe('RESOLVED_RELEASE');
+      expect(resolved.resolution).toEqual({ decision: 'RESOLVED_RELEASE' });
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('COMPLETED');
+      expect(await walletService.getBalance(pupilId)).toEqual({
+        userId: pupilId,
+        tokenBalance: 14,
+        heldTokens: 0,
+      });
+      expect(await walletService.getBalance(educatorId)).toEqual({
+        userId: educatorId,
+        tokenBalance: 6,
+        heldTokens: 0,
+      });
+      expect(await auditService.listAll()).toHaveLength(1);
+    });
+
+    it('resolves NO_SHOW by refunding the pupil, setting booking NO_SHOW, and dispute RESOLVED_REFUND', async () => {
+      const confirmed = await createConfirmedBooking();
+      const opened = await disputesService.openDispute(
+        pupilId,
+        confirmed.id,
+        { reason: 'EDUCATOR_ABSENT' },
+        exactStart,
+      );
+
+      const resolved = await disputesService.resolveDispute(
+        'adm-1',
+        opened.id,
+        {
+          decision: 'NO_SHOW',
+          note: 'Educator did not attend',
+        },
+      );
+
+      expect(resolved.status).toBe('RESOLVED_REFUND');
+      expect(resolved.resolution).toEqual({
+        decision: 'NO_SHOW',
+        note: 'Educator did not attend',
+      });
+      expect(
+        (await bookingsService.getBooking(pupilId, confirmed.id)).status,
+      ).toBe('NO_SHOW');
+      expect(await walletService.getBalance(pupilId)).toEqual({
+        userId: pupilId,
+        tokenBalance: 20,
+        heldTokens: 0,
+      });
+    });
+
+    it('serializes concurrent resolution attempts and rejects already resolved disputes with 409', async () => {
+      const confirmed = await createConfirmedBooking();
+      const opened = await disputesService.openDispute(
+        pupilId,
+        confirmed.id,
+        { reason: 'EDUCATOR_ABSENT' },
+        exactStart,
+      );
+
+      const results = await Promise.allSettled([
+        disputesService.resolveDispute('adm-1', opened.id, {
+          decision: 'RESOLVED_REFUND',
+        }),
+        disputesService.resolveDispute('adm-2', opened.id, {
+          decision: 'RESOLVED_RELEASE',
+        }),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toMatchObject({
+        problem: {
+          status: HttpStatus.CONFLICT,
+          code: 'DISPUTE_ALREADY_RESOLVED',
+        },
+      });
+      expect(await auditService.listAll()).toHaveLength(1);
+    });
+
+    it('lists disputes oldest first and validates bad payloads and unknown IDs', async () => {
+      const b1 = await bookingsService.createBooking(pupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-20T10:00:00.000Z',
+      });
+      const b2 = await bookingsService.createBooking(pupilId, {
+        lessonId: 'lsn-1',
+        startsAt: '2099-12-21T10:00:00.000Z',
+      });
+      await bookingsService.confirmBooking(educatorId, b1.id);
+      await bookingsService.confirmBooking(educatorId, b2.id);
+
+      const d2 = await disputesService.openDispute(
+        pupilId,
+        b2.id,
+        { reason: 'OTHER' },
+        new Date('2099-12-21T10:00:00.000Z'),
+      );
+      const d1 = await disputesService.openDispute(
+        pupilId,
+        b1.id,
+        { reason: 'OTHER' },
+        new Date('2099-12-20T10:00:00.000Z'),
+      );
+
+      expect((await disputesService.listDisputes()).map((d) => d.id)).toEqual([
+        d1.id,
+        d2.id,
+      ]);
+
+      await expect(
+        disputesService.resolveDispute('adm-1', 'dsp-missing', {
+          decision: 'RESOLVED_REFUND',
+        }),
+      ).rejects.toMatchObject({
+        problem: { status: HttpStatus.NOT_FOUND, code: 'NOT_FOUND' },
+      });
+
+      for (const badBody of [
+        null,
+        {},
+        { decision: 'INVALID' },
+        { decision: 'RESOLVED_REFUND', note: 123 },
+        { decision: 'RESOLVED_REFUND', note: 'x'.repeat(1001) },
+      ]) {
+        await expect(
+          disputesService.resolveDispute(
+            'adm-1',
+            d1.id,
+            badBody as unknown as { decision?: unknown; note?: unknown },
+          ),
+        ).rejects.toMatchObject({
+          problem: { status: HttpStatus.BAD_REQUEST, code: 'VALIDATION_ERROR' },
+        });
+      }
     });
   });
 });

@@ -4,6 +4,7 @@ import {
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
+import { persistenceMode } from '../database/persistence';
 import { BookingsService } from './bookings.service';
 
 /** Default of `AUTO_COMPLETE_INTERVAL_SECONDS`. */
@@ -29,13 +30,32 @@ export function readAutoCompleteIntervalSeconds(
   return seconds;
 }
 
+export type ProcessRole = 'api' | 'worker';
+
+/**
+ * Which process runs the job (ADR-05). With PostgreSQL the worker runs it and
+ * the API does not; with in-memory storage only the API can see the bookings,
+ * so the API runs it. Returns why the job does not run here, or undefined.
+ */
+export function lessonCompletionSkipReason(
+  role: ProcessRole,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const mode = persistenceMode(env);
+  if (role === 'api' && mode === 'postgres') {
+    return 'Lesson auto-completion runs in the worker process';
+  }
+  if (role === 'worker' && mode === 'memory') {
+    return 'Lesson auto-completion runs in the API process while data is kept in memory';
+  }
+  return undefined;
+}
+
 /**
  * US-12 (T-19): runs `BookingsService.completeDueBookings` on a fixed interval.
  *
- * The job runs inside the API process because bookings and the ledger are
- * still kept in memory; a separate worker process could not see them. Once
- * they move to PostgreSQL (ADR-03), this scheduler moves to WorkerModule
- * unchanged and the API stops running it.
+ * With PostgreSQL the worker process runs the job and the API only offers
+ * `runOnce` to tests; see `lessonCompletionSkipReason`.
  */
 @Injectable()
 export class LessonCompletionScheduler
@@ -48,9 +68,14 @@ export class LessonCompletionScheduler
   constructor(
     private readonly bookingsService: BookingsService,
     private readonly intervalSeconds: number = readAutoCompleteIntervalSeconds(),
+    private readonly skipReason?: string,
   ) {}
 
   onApplicationBootstrap(): void {
+    if (this.skipReason) {
+      this.logger.log(this.skipReason);
+      return;
+    }
     if (this.intervalSeconds === 0) {
       this.logger.log('Lesson auto-completion is turned off');
       return;
@@ -98,4 +123,21 @@ export class LessonCompletionScheduler
       this.running = false;
     }
   }
+}
+
+/**
+ * Registers the scheduler for the API (`AppModule`) or the worker
+ * (`WorkerModule`); the factory decides whether it starts its timer.
+ */
+export function lessonCompletionSchedulerProvider(role: ProcessRole) {
+  return {
+    provide: LessonCompletionScheduler,
+    useFactory: (bookingsService: BookingsService) =>
+      new LessonCompletionScheduler(
+        bookingsService,
+        readAutoCompleteIntervalSeconds(),
+        lessonCompletionSkipReason(role),
+      ),
+    inject: [BookingsService],
+  };
 }

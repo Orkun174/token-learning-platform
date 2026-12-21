@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
+import { UsersStoreModule } from '../users/users-store.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { createProviderVerifier, ProviderVerifier } from './provider-verifier';
 
 @Module({
-  imports: [WalletModule],
+  imports: [WalletModule, UsersStoreModule],
   controllers: [AuthController],
   providers: [
     AuthService,

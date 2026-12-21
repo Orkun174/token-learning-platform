@@ -20,11 +20,11 @@ export class MessagesService {
     private readonly messagesRepo: MessagesRepository,
   ) {}
 
-  listMessages(
+  async listMessages(
     userId: string,
     bookingId: string,
     limit: number = DEFAULT_MESSAGES_LIMIT,
-  ): Message[] {
+  ): Promise<Message[]> {
     if (
       !Number.isInteger(limit) ||
       limit < MIN_MESSAGES_LIMIT ||
@@ -37,15 +37,15 @@ export class MessagesService {
         `limit must be an integer between ${MIN_MESSAGES_LIMIT} and ${MAX_MESSAGES_LIMIT}`,
       );
     }
-    const booking = this.bookingsService.getBooking(userId, bookingId);
+    const booking = await this.bookingsService.getBooking(userId, bookingId);
     return this.messagesRepo.listByBookingId(booking.id, limit);
   }
 
-  sendMessage(
+  async sendMessage(
     senderId: string,
     bookingId: string,
     body: NewMessageDto,
-  ): Message {
+  ): Promise<Message> {
     if (!body || typeof body !== 'object') {
       throw new ProblemException(
         HttpStatus.BAD_REQUEST,
@@ -80,7 +80,7 @@ export class MessagesService {
         `text must be at most ${MAX_MESSAGE_LENGTH} characters`,
       );
     }
-    const booking = this.bookingsService.getBooking(senderId, bookingId);
+    const booking = await this.bookingsService.getBooking(senderId, bookingId);
     return this.messagesRepo.save({
       bookingId: booking.id,
       senderId,

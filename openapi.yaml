@@ -86,6 +86,83 @@ paths:
                 status: 503
                 code: PROVIDER_UNAVAILABLE
 
+  /auth/github/start:
+    get:
+      tags: [Auth]
+      summary: Open the GitHub sign-in page
+      description: >-
+        The sign-in button opens this address in the browser (not with fetch).
+        It sets a short-lived HttpOnly cookie and redirects to GitHub, which
+        returns to the web page `/auth/callback` with `code` and `state`, or
+        with `error` when the user cancels. If GitHub sign-in is not configured
+        on the server, it redirects to `/auth/callback?error=provider_unavailable`.
+      operationId: startGithubSignIn
+      security: []
+      responses:
+        '302':
+          description: Redirect to GitHub, or to the web callback page with `error`
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+
+  /auth/github/callback:
+    post:
+      tags: [Auth]
+      summary: Finish the GitHub sign-in
+      description: >-
+        The web page `/auth/callback` sends the `code` and `state` it received
+        from GitHub. The server checks `state` against the cookie of
+        `/auth/github/start`, exchanges the code with its client secret and
+        returns the same session as `/auth/login`. A code works only once.
+      operationId: finishGithubSignIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GithubCallback'
+      responses:
+        '200':
+          description: Successfully authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: >-
+            `code` or `state` is missing (`VALIDATION_ERROR`), or the sign-in was
+            not started in this browser or is older than 10 minutes
+            (`INVALID_OAUTH_STATE`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Invalid sign-in state
+                status: 400
+                code: INVALID_OAUTH_STATE
+        '401':
+          description: The code is wrong, expired or already used
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Invalid provider token
+                status: 401
+                code: INVALID_PROVIDER_TOKEN
+        '503':
+          description: GitHub could not be reached, or GitHub sign-in is not configured on the server
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Provider unavailable
+                status: 503
+                code: PROVIDER_UNAVAILABLE
+
   /wallet/balance:
     get:
       tags: [Wallet]
@@ -908,6 +985,13 @@ components:
       example:
         provider: github
         token: oauth2_access_token_example
+
+    GithubCallback:
+      type: object
+      required: [code, state]
+      properties:
+        code: { type: string, minLength: 1, description: One-time code from GitHub }
+        state: { type: string, minLength: 1, description: The value GitHub returned unchanged }
 
     AuthSession:
       type: object

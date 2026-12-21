@@ -20,22 +20,23 @@ const NAV_ITEMS: ReadonlyArray<{ route: AppRoute; label: string }> = [
   { route: "/profile", label: "Profile" },
 ]
 
-function resolveInitialRoute(hasSession: boolean): AppRoute {
-  if (!hasSession) return "/sign-in"
+function resolveInitialRoute(session: AuthSession | null): AppRoute {
+  if (!session) return "/sign-in"
   const path = window.location.pathname
+  if (path === "/admin" && session.role === "ADMIN") return "/admin"
   const match = NAV_ITEMS.find((item) => item.route === path)
   return match ? match.route : "/lessons"
 }
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession())
-  const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(Boolean(loadStoredSession())))
+  const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(loadStoredSession()))
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
 
   useEffect(() => {
-    const handlePopState = () => setRoute(resolveInitialRoute(Boolean(session)))
+   const handlePopState = () => setRoute(resolveInitialRoute(session))
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
   }, [session])

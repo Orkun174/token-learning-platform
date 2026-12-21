@@ -6,20 +6,34 @@ export type LedgerEntryType = "WELCOME_GRANT" | "ESCROW_HOLD" | "ESCROW_RELEASE"
 export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW" | "DISPUTED"
 export type DisputeReason = "EDUCATOR_ABSENT" | "LESSON_NOT_DELIVERED" | "OTHER"
 export type AppRoute = "/sign-in" | "/lessons" | "/lessons/new" | "/bookings" | "/wallet" | "/profile" | "/admin"
-export type DisputeStatus = "OPEN" | "RESOLVED_REFUND" | "RESOLVED_RELEASE" | "REJECTED" | string
+export type DisputeStatus = "OPEN" | "RESOLVED_REFUND" | "RESOLVED_RELEASE"
 export type DisputeResolutionAction = "REFUND" | "RELEASE" | "REJECT"
+export type DisputeResolutionDecision = "RESOLVED_REFUND" | "RESOLVED_RELEASE" | "NO_SHOW"
+export type DayOfWeek = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN"
+
+export interface AvailabilitySlot {
+  dayOfWeek: DayOfWeek
+  startTime: string
+  endTime: string
+}
 
 export interface UserProfile {
-  id: string
+  userId: string
   email?: string | null
   displayName?: string | null
   bio?: string | null
+  skills?: string[]
+  interests?: string[]
+  availability?: AvailabilitySlot[]
   role?: UserRole
 }
 
 export interface ProfileUpdateRequest {
   displayName?: string
   bio?: string
+  skills?: string[]
+  interests?: string[]
+  availability?: AvailabilitySlot[]
 }
 
 export interface Dispute {
@@ -33,7 +47,7 @@ export interface Dispute {
 }
 
 export interface ResolveDisputeRequest {
-  action: DisputeResolutionAction
+  decision: DisputeResolutionDecision
   note?: string
 }
 

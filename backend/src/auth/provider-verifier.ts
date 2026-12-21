@@ -38,7 +38,7 @@ export function invalidProviderToken(detail: string): ProblemException {
   );
 }
 
-function providerUnavailable(provider: AuthProvider): ProblemException {
+export function providerUnavailable(provider: AuthProvider): ProblemException {
   return new ProblemException(
     HttpStatus.SERVICE_UNAVAILABLE,
     'Provider unavailable',

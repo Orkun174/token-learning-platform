@@ -9,30 +9,34 @@ import { MyBookingsView } from "./components/MyBookingsView"
 import { SignInView } from "./components/SignInView"
 import { WalletView } from "./components/WalletView"
 import type { AppRoute, AuthSession, Booking, LessonListing } from "./types/api"
+import { AdminDisputesView } from "./components/AdminDisputesView"
+import { ProfileView } from "./components/ProfileView"
 
 const NAV_ITEMS: ReadonlyArray<{ route: AppRoute; label: string }> = [
   { route: "/lessons", label: "Lesson Search" },
   { route: "/lessons/new", label: "Create Lesson" },
   { route: "/bookings", label: "My Bookings" },
   { route: "/wallet", label: "Wallet" },
+  { route: "/profile", label: "Profile" },
 ]
 
-function resolveInitialRoute(hasSession: boolean): AppRoute {
-  if (!hasSession) return "/sign-in"
+function resolveInitialRoute(session: AuthSession | null): AppRoute {
+  if (!session) return "/sign-in"
   const path = window.location.pathname
+  if (path === "/admin" && session.role === "ADMIN") return "/admin"
   const match = NAV_ITEMS.find((item) => item.route === path)
   return match ? match.route : "/lessons"
 }
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession())
-  const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(Boolean(loadStoredSession())))
+  const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(loadStoredSession()))
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
 
   useEffect(() => {
-    const handlePopState = () => setRoute(resolveInitialRoute(Boolean(session)))
+   const handlePopState = () => setRoute(resolveInitialRoute(session))
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
   }, [session])
@@ -72,6 +76,9 @@ export function App() {
             {NAV_ITEMS.map((item) => (
               <button key={item.route} type="button" className={route === item.route ? "nav-btn active" : "nav-btn"} onClick={() => navigate(item.route)}>{item.label}</button>
             ))}
+            {session.role === "ADMIN" ? (
+              <button type="button" className={route === "/admin" ? "nav-btn active" : "nav-btn"} onClick={() => navigate("/admin")}>Admin</button>
+            ) : null}
             <span className="user-pill">{session.userId}</span>
             <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>Sign Out</button>
           </nav>
@@ -99,6 +106,8 @@ export function App() {
               <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
+            {route === "/profile" ? <ProfileView session={session} onUnauthorized={handleSignOut} /> : null}
+{route === "/admin" ? <AdminDisputesView session={session} onUnauthorized={handleSignOut} /> : null}
           </>
         )}
       </main>

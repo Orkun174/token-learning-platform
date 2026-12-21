@@ -70,3 +70,24 @@ scripts/recovery-check.sh
 The script reaches the API at `https://localhost:${HTTPS_PORT:-443}/api`; set `API_URL` if it runs elsewhere.
 
 With the short demo settings of [demo-scenario.md](demo-scenario.md) (`DISPUTE_WINDOW_HOURS=0.05`), the worker can complete a booking while the script runs. The comparison then reports the new `COMPLETED` status and the payment as a difference, which is not data loss. Run the check when no demo lesson is about to end, or after step 12 has happened.
+
+## 6. Sign-in
+
+### GitHub OAuth App
+
+One person registers the application on GitHub and keeps its secret:
+
+1. Open **Settings > Developer settings > OAuth Apps > New OAuth App** on GitHub.
+2. Set the homepage URL to `https://localhost` and the redirect URI to `https://localhost/auth/callback`. Leave wildcard matching and the device flow off.
+3. Put the client ID and a new client secret in `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Do not commit `.env` or send the secret in a chat.
+4. Run `docker compose up -d` again, so the `api` container gets the new values.
+
+### Demo mode
+
+The demo mode needs no OAuth App and no internet sign-in. It is for the live demo and for trying the product:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+The sign-in page then shows **Demo Pupil** and **Demo Educator**. Every sign-in token is accepted in this mode, so the web ports are published on this computer only. The data is in the same `pgdata` volume as in the normal start. `docker compose up -d` returns to the normal start, which rejects the demo accounts.

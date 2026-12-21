@@ -182,7 +182,9 @@ jobs:
         run: cp .env.example .env
 
       - name: Validate docker-compose.yml
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
 
       - name: Build images
         run: docker compose build
@@ -230,6 +232,24 @@ jobs:
           docker compose logs api | grep -q "No pending migrations to apply"
           sql "DELETE FROM users WHERE id = 'ci-restart';"
           echo "### Database migrations applied on start-up ($expected), none repeated after a restart" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Demo mode (#218)
+        run: |
+          set -e
+          url="https://localhost:$HTTPS_PORT"
+          sign_in() {
+            curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+              -d '{"provider":"github","token":"demo-pupil"}' "$url/api/auth/login"
+          }
+          bundle() { curl -fsSk "$url/" | grep -o 'assets/index-[^"]*\.js'; }
+          # The normal start never accepts a demo account.
+          test "$(sign_in)" != "200"
+          normal="$(bundle)"
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait --wait-timeout 180
+          test "$(sign_in)" = "200"
+          # Another bundle is served: the build argument reached the web build.
+          test "$(bundle)" != "$normal"
+          echo "### Demo mode accepts the demo accounts, the normal start does not" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Show logs on failure
         if: failure()

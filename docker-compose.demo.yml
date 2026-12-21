@@ -1,0 +1,20 @@
+# Demo mode: sign-in without Google or GitHub, with the demo account buttons.
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+# Every sign-in token is accepted, so the ports are published on this computer
+# only. Never use it on a server. See docs/operations.md, section 6.
+services:
+  api:
+    environment:
+      # The API refuses stub sign-in when NODE_ENV is production.
+      NODE_ENV: development
+      AUTH_PROVIDER_MODE: stub
+
+  web:
+    build:
+      args:
+        VITE_AUTH_PROVIDER_MODE: stub
+    # Its own tag, so the normal start never serves the demo buttons.
+    image: token-learning-web:demo
+    ports: !override
+      - "127.0.0.1:${HTTP_PORT:-80}:80"
+      - "127.0.0.1:${HTTPS_PORT:-443}:443"

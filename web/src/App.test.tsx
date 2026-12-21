@@ -7,6 +7,10 @@ const SAMPLE_LESSON = { id: "lsn-301", educatorId: "edu-202", educatorRating: 4.
 function jsonRes(body: unknown, status = 200) { return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) }) }
 
 describe("Token Learning Platform Web MVP", () => {
+  beforeEach(() => {
+  window.localStorage.clear()
+  window.history.replaceState({}, "", "/")
+})
   beforeEach(() => { window.localStorage.clear(); window.history.pushState({}, "", "/"); vi.restoreAllMocks() })
 
   it("renders sign-in screen and displays backend Problem code on 401", async () => {

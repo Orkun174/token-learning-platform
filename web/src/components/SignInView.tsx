@@ -23,11 +23,12 @@ export function SignInView({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function submitLogin(provider: OAuthProvider) {
+  async function submitLogin(provider: OAuthProvider, explicitToken?: string) {
     setBusy(true)
     setError(null)
     try {
-      const session = await loginWithOAuth({ provider, token: token.trim() }, fetchImpl)
+      const authToken = (explicitToken ?? token).trim()
+      const session = await loginWithOAuth({ provider, token: authToken }, fetchImpl)
       handleAuthenticated(session)
     } catch (err) {
       if (err instanceof ApiError) {
@@ -83,6 +84,26 @@ export function SignInView({
           Continue with GitHub
         </button>
       </div>
+      {stubMode ? (
+        <div className="demo-actions" role="group" aria-label="Demo accounts">
+          <button
+            className="btn btn-demo"
+            type="button"
+            disabled={busy}
+            onClick={() => void submitLogin("github", "demo-pupil")}
+          >
+            Demo Pupil
+          </button>
+          <button
+            className="btn btn-demo"
+            type="button"
+            disabled={busy}
+            onClick={() => void submitLogin("github", "demo-educator")}
+          >
+            Demo Educator
+          </button>
+        </div>
+      ) : null}
       <form className="token-form" onSubmit={handleFormSubmit}>
         <label htmlFor="oauth-token-input">OAuth Provider Access Token</label>
         <input

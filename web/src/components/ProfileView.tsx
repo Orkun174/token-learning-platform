@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { ApiError } from "../api/client"
 import { getMyProfile, updateMyProfile } from "../api/users"
 import type { AuthSession, AvailabilitySlot, DayOfWeek, ProfileUpdateRequest, UserProfile } from "../types/api"
@@ -48,32 +48,28 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
   const [error, setError] = useState<string | null>(null)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
+  const loadProfile = useCallback(async () => {
     setLoading(true)
     setError(null)
-    void getMyProfile(session)
-      .then((data) => {
-        if (!active) return
-        setProfile(data)
-        setDisplayName(data.displayName ?? "")
-        setBio(data.bio ?? "")
-        setSkillsText((data.skills ?? []).join(", "))
-        setInterestsText((data.interests ?? []).join(", "))
-        setAvailability(data.availability ?? [])
-      })
-      .catch((err) => {
-        if (!active) return
-        if (err instanceof ApiError && err.status === 401) return onUnauthorized()
-        setError(err instanceof ApiError ? err.message : "Could not load profile.")
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
+    try {
+      const data = await getMyProfile(session)
+      setProfile(data)
+      setDisplayName(data.displayName ?? "")
+      setBio(data.bio ?? "")
+      setSkillsText((data.skills ?? []).join(", "))
+      setInterestsText((data.interests ?? []).join(", "))
+      setAvailability(data.availability ?? [])
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onUnauthorized()
+      setError(err instanceof ApiError ? err.message : "Could not load profile.")
+    } finally {
+      setLoading(false)
     }
   }, [session, onUnauthorized])
+
+  useEffect(() => {
+    void loadProfile()
+  }, [loadProfile])
 
   function handleAddSlot() {
     setAvailability((prev) => [...prev, { dayOfWeek: newDay, startTime: newStart, endTime: newEnd }])
@@ -134,7 +130,13 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
     }
   }
 
-  if (loading) return <p className="muted">Loading profile...</p>
+  if (loading) {
+    return (
+      <p className="muted" role="status">
+        Loading profile...
+      </p>
+    )
+  }
 
   return (
     <section className="panel" aria-labelledby="profile-heading">
@@ -143,9 +145,12 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
         User ID: {profile?.userId ?? session.userId} · Role: {profile?.role ?? session.role ?? "USER"}
       </p>
       {error ? (
-        <p className="error-banner" role="alert">
-          {error}
-        </p>
+        <div className="error-banner" role="alert">
+          <span>{error}</span>{" "}
+          <button type="button" className="btn-secondary" onClick={() => void loadProfile()} disabled={loading}>
+            Retry
+          </button>
+        </div>
       ) : null}
       {savedNotice ? (
         <p className="status-banner" role="status">

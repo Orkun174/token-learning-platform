@@ -23,6 +23,10 @@ export function AdminDisputesView({ session, onUnauthorized }: AdminDisputesView
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
+    if (session.role !== "ADMIN") {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -81,12 +85,19 @@ export function AdminDisputesView({ session, onUnauthorized }: AdminDisputesView
         </select>
       </div>
       {error ? (
-        <p className="error-banner" role="alert">
-          {error}
+        <div className="error-banner" role="alert">
+          <span>{error}</span>{" "}
+          <button type="button" className="btn-secondary" onClick={() => void load()} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {loading ? (
+        <p className="muted" role="status">
+          Loading disputes...
         </p>
       ) : null}
-      {loading ? <p className="muted">Loading disputes...</p> : null}
-      {!loading && disputes.length === 0 ? <p className="muted">No disputes found.</p> : null}
+      {!loading && !error && disputes.length === 0 ? <p className="muted">No disputes found.</p> : null}
       <ul className="stack">
         {disputes.map((d) => (
           <li key={d.id} className="card">

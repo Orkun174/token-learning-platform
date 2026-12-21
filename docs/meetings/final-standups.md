@@ -7,12 +7,4 @@
 
 ### Member Updates
 
-- Arda Eyce (@exaltedo2): Merged #279 (GitHub sign-in backend) and reviewed #280, #281, #282, and #283. Next: final architecture update (#226).
-
-Yusuf Enes Perçi (@YusufEnes25): Merged #281, #284 is in, and #285 (feat/oauth-signin-218, Refs #218) is open with stub-mode Demo Pupil and Demo Educator buttons restored; the blocker on #279 and #280 is cleared (pending final CI checks on #285).
-
-Orkun Aydın Alper (@Orkun174): OAuth App is ready; merged #280 and #283.
-
-Berat Nur Yücesoy (@beratycsy): Merged #265.
-
-Azat Onur Yücesoy (@ycesonur): Demo scenario (#282) is approved.
+- **Yusuf Enes Perçi (`@YusufEnes25`):** Done: final planning, stand-ups, retrospective template (`docs/meetings/`) and RACI alignment (`Part of #212`, target Dec 25, 2026). Next: hold final retrospective after the meeting, record it in `docs/meetings/final-retrospective.md`, and track pending items #214 and #220. Blockers: None.

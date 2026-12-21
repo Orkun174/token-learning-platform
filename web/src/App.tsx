@@ -35,14 +35,18 @@ export function App() {
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
-
-  const isGitHubCallback = window.location.pathname === "/auth/callback"
-   const isStubAuthMode = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
-  useEffect(() => {
-   const handlePopState = () => setRoute(resolveInitialRoute(session))
-    window.addEventListener("popstate", handlePopState)
-    return () => window.removeEventListener("popstate", handlePopState)
-  }, [session])
+const [isGitHubCallback, setIsGitHubCallback] = useState(
+    () => window.location.pathname === "/auth/callback",
+  )
+  const isStubAuthMode = import.meta.env.VITE_AUTH_PROVIDER_MODE === "stub"
+useEffect(() => {
+  const handlePopState = () => {
+    setIsGitHubCallback(window.location.pathname === "/auth/callback")
+    setRoute(resolveInitialRoute(session))
+  }
+  window.addEventListener("popstate", handlePopState)
+  return () => window.removeEventListener("popstate", handlePopState)
+}, [session])
 
   function navigate(nextRoute: AppRoute) {
     setSelectedLesson(null)
@@ -50,12 +54,13 @@ export function App() {
     if (window.location.pathname !== nextRoute) window.history.pushState({}, "", nextRoute)
   }
 
-  function handleAuthenticated(newSession: AuthSession) {
-    saveStoredSession(newSession)
-    setSession(newSession)
-    setShowWelcomeBanner(Boolean(newSession.isNewUser))
-    navigate("/lessons")
-  }
+function handleAuthenticated(newSession: AuthSession) {
+  saveStoredSession(newSession)
+  setSession(newSession)
+  setIsGitHubCallback(false)
+  setShowWelcomeBanner(Boolean(newSession.isNewUser))
+  navigate("/lessons")
+}
 
   function handleSignOut() {
     clearStoredSession()
@@ -93,6 +98,7 @@ export function App() {
             onAuthenticated={handleAuthenticated}
             onBackToSignIn={() => {
               window.history.replaceState({}, "", "/sign-in")
+              setIsGitHubCallback(false)
               setRoute("/sign-in")
             }}
           />

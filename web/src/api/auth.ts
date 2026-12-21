@@ -14,7 +14,16 @@ export function loadStoredSession(): AuthSession | null {
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as AuthSession
+    const parsed = JSON.parse(raw) as Partial<AuthSession>
+    if (
+      typeof parsed?.accessToken !== "string" ||
+      parsed.accessToken.trim() === "" ||
+      typeof parsed?.userId !== "string" ||
+      parsed.userId.trim() === ""
+    ) {
+      return null
+    }
+    return parsed as AuthSession
   } catch {
     return null
   }

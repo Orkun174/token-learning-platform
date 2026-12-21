@@ -3,12 +3,7 @@ import { ApiError } from "./client"
 
 export { ApiError }
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "")
 const SESSION_STORAGE_KEY = "tlp.auth.session"
-
-export function buildAuthUrl(path: string): string {
-  return API_BASE ? `${API_BASE}${path}` : path
-}
 
 export function loadStoredSession(): AuthSession | null {
   try {
@@ -67,7 +62,7 @@ export async function loginWithOAuth(
   payload: { provider: OAuthProvider; token: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<AuthSession> {
-  const res = await fetchImpl(buildAuthUrl("/api/auth/login"), {
+  const res = await fetchImpl("/api/auth/login", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -83,7 +78,7 @@ export async function exchangeGitHubCallback(
   payload: { code: string; state?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<AuthSession> {
-  const res = await fetchImpl(buildAuthUrl("/api/auth/github/callback"), {
+  const res = await fetchImpl("/api/auth/github/callback", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

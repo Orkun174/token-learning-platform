@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { buildAuthUrl, loginWithOAuth } from "../api/auth"
+import { loginWithOAuth } from "../api/auth"
 import { ApiError } from "../api/client"
 import type { AuthSession, OAuthProvider } from "../types/api"
 
@@ -47,7 +47,7 @@ export function SignInView({
       return
     }
     setError(null)
-    redirectTo(buildAuthUrl("/api/auth/github/start"))
+    redirectTo("/api/auth/github/start")
   }
 
   function handleFormSubmit(event: FormEvent) {

@@ -162,7 +162,7 @@ export function createGithubOAuth(
   const clientId = env.GITHUB_CLIENT_ID?.trim();
   const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
   const baseUrl =
-    env.PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') || DEFAULT_PUBLIC_BASE_URL;
+    env.PUBLIC_BASE_URL?.trim().replace(/\/$/, '') || DEFAULT_PUBLIC_BASE_URL;
   const enabled = clientId && clientSecret && readProviderMode(env) === 'oauth';
   if (!enabled) {
     new Logger('Auth').log(

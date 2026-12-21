@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
 import { ApiStatus } from "./components/ApiStatus"
 import { CreateLessonView } from "./components/CreateLessonView"
+import { GitHubCallbackView } from "./components/GitHubCallbackView"
 import { LessonDetailView } from "./components/LessonDetailView"
 import { LessonSearchView } from "./components/LessonSearchView"
 import { MyBookingsView } from "./components/MyBookingsView"
@@ -34,6 +35,8 @@ export function App() {
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
+
+  const isGitHubCallback = window.location.pathname === "/auth/callback"
 
   useEffect(() => {
    const handlePopState = () => setRoute(resolveInitialRoute(session))
@@ -85,7 +88,15 @@ export function App() {
         ) : null}
       </header>
       <main className="app-main">
-        {!session ? <SignInView onAuthenticated={handleAuthenticated} /> : (
+        {isGitHubCallback ? (
+          <GitHubCallbackView
+            onAuthenticated={handleAuthenticated}
+            onBackToSignIn={() => {
+              window.history.replaceState({}, "", "/sign-in")
+              setRoute("/sign-in")
+            }}
+          />
+        ) : !session ? <SignInView onAuthenticated={handleAuthenticated} /> : (
           <>
             {showWelcomeBanner ? (
               <div className="welcome-toast" role="status">

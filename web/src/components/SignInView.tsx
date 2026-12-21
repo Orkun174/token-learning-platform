@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
-import { ApiError, loginWithOAuth } from "../api/auth"
+import { ApiError } from "../api/client"
+import { loginWithOAuth, startGitHubAuth } from "../api/auth"
 import type { AuthSession, OAuthProvider } from "../types/api"
 
 interface SignInViewProps {
@@ -14,6 +15,7 @@ export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEn
   const [provider, setProvider] = useState<OAuthProvider>("google")
   const [token, setToken] = useState("oauth2_demo_token")
   const [submitting, setSubmitting] = useState(false)
+  const [githubBusy, setGithubBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submitLogin(selectedProvider: OAuthProvider, rawToken: string = token) {
@@ -39,10 +41,35 @@ export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEn
     }
   }
 
+  const isGitHubOAuthRedirectEnabled =
+  !stubMode && import.meta.env.VITE_GITHUB_OAUTH_ENABLED === "true"
+
+async function handleGitHubSignIn() {
+  if (!isGitHubOAuthRedirectEnabled) {
+    void submitLogin("github")
+    return
+  }
+  setGithubBusy(true)
+  setError(null)
+  try {
+    const { url } = await startGitHubAuth(fetchImpl)
+    window.location.assign(url)
+  } catch (err) {
+    if (err instanceof ApiError) {
+      setError(err.code ? `${err.message} (${err.code})` : err.message)
+    } else {
+      setError("Could not start GitHub sign-in. Please try again.")
+    }
+    setGithubBusy(false)
+  }
+}
+
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void submitLogin(provider)
   }
+
+  const busy = submitting || githubBusy
 
   return (
     <section className="signin-card" aria-labelledby="signin-heading">
@@ -58,11 +85,15 @@ export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEn
       </div>
 
       <div className="oauth-actions">
-        <button type="button" className="btn btn-google" disabled={submitting} onClick={() => void submitLogin("google")}>
+        <button type="button" className="btn btn-google" disabled={busy} onClick={() => void submitLogin("google")}>
           {submitting && provider === "google" ? "Signing in..." : "Continue with Google"}
         </button>
-        <button type="button" className="btn btn-github" disabled={submitting} onClick={() => void submitLogin("github")}>
-          {submitting && provider === "github" ? "Signing in..." : "Continue with GitHub"}
+        <button type="button" className="btn btn-github" disabled={busy} onClick={() => void handleGitHubSignIn()}>
+          {githubBusy
+            ? "Redirecting to GitHub..."
+            : submitting && provider === "github"
+              ? "Signing in..."
+              : "Continue with GitHub"}
         </button>
       </div>
 
@@ -74,21 +105,30 @@ export function SignInView({ onAuthenticated, fetchImpl, stubMode = isStubAuthEn
           value={token}
           onChange={(e) => setToken(e.target.value)}
           placeholder="Paste Google or GitHub OAuth token"
-          disabled={submitting}
+          disabled={busy}
         />
       </form>
 
       {stubMode ? (
         <div className="oauth-actions" aria-label="Quick demo sign-in">
-        <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submitLogin("github", "demo-pupil")}>
-          Demo Pupil
-        </button>
-        <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submitLogin("github", "demo-educator")}>
-          Demo Educator
-        </button>
-      </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => void submitLogin("github", "demo-pupil")}
+          >
+            Demo Pupil
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => void submitLogin("github", "demo-educator")}
+          >
+            Demo Educator
+          </button>
+        </div>
       ) : null}
-
 
       {error ? (
         <p className="error-banner" role="alert">

@@ -10,6 +10,7 @@ import { DisputesService } from './disputes.service';
 
 describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
   let lessonsService: LessonsService;
+  let ledgerStore: LedgerStore;
   let walletService: WalletService;
   let bookingsService: BookingsService;
   let auditService: AuditService;
@@ -28,7 +29,8 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
 
   beforeEach(async () => {
     lessonsService = new LessonsService();
-    walletService = new WalletService(new LedgerStore());
+    ledgerStore = new LedgerStore();
+    walletService = new WalletService(ledgerStore);
     bookingsService = new BookingsService(lessonsService, walletService);
     auditService = new AuditService(new InMemoryAuditLogRepository());
     disputesRepo = new InMemoryDisputesRepository();
@@ -303,6 +305,35 @@ describe('DisputesService (US-13 & US-14 / T-23, T-24, T-31, T-32)', () => {
   });
 
   describe('US-14 admin dispute resolution (T-31, T-32)', () => {
+    it.each([
+      ['RESOLVED_REFUND', 'ESCROW_REFUND'],
+      ['RESOLVED_RELEASE', 'ESCROW_RELEASE'],
+      ['NO_SHOW', 'ESCROW_REFUND'],
+    ] as const)(
+      'records the %s ledger entry as created by ADMIN',
+      async (decision, type) => {
+        const confirmed = await createConfirmedBooking();
+        const opened = await disputesService.openDispute(
+          pupilId,
+          confirmed.id,
+          { reason: 'OTHER' },
+          exactStart,
+        );
+        const recordTransaction = jest.spyOn(ledgerStore, 'recordTransaction');
+
+        await disputesService.resolveDispute('adm-1', opened.id, { decision });
+
+        expect(recordTransaction).toHaveBeenCalledTimes(1);
+        expect(recordTransaction).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type,
+            bookingId: confirmed.id,
+            createdBy: 'ADMIN',
+          }),
+        );
+      },
+    );
+
     it('resolves RESOLVED_REFUND by refunding the pupil, cancelling booking, and logging audit', async () => {
       const confirmed = await createConfirmedBooking();
       const opened = await disputesService.openDispute(

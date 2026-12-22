@@ -6,7 +6,9 @@ import {
   DEFAULT_WELCOME_GRANT_TOKENS,
   WalletService,
 } from '../wallet/wallet.service';
+import { readAdminIdentities } from './admin-identities';
 import { AuthService } from './auth.service';
+import { InMemoryUsersRepository } from '../users/users.repository';
 import {
   AuthProvider,
   invalidProviderToken,
@@ -173,5 +175,104 @@ describe('AuthService (US-01 sign-in, US-03 welcome grant)', () => {
       HttpStatus.UNAUTHORIZED,
       'INVALID_PROVIDER_TOKEN',
     );
+  });
+
+  describe('ADMIN_IDENTITIES', () => {
+    function serviceWithAdmins(adminIdentities: string): AuthService {
+      return new AuthService(
+        authTokenService,
+        walletService,
+        verifier,
+        new InMemoryUsersRepository(),
+        undefined,
+        readAdminIdentities({
+          ADMIN_IDENTITIES: adminIdentities,
+          AUTH_PROVIDER_MODE: 'oauth',
+        }),
+      );
+    }
+
+    it('gives a listed account the ADMIN role on its first sign-in', async () => {
+      const service = serviceWithAdmins('github:7');
+
+      const session = await service.login({
+        provider: 'github',
+        token: 'ok:7',
+      });
+
+      expect(session.role).toBe('ADMIN');
+      expect(session.isNewUser).toBe(true);
+      expect(authTokenService.verify(session.accessToken)).toEqual({
+        userId: session.userId,
+        role: 'ADMIN',
+      });
+    });
+
+    it('promotes an existing user once, keeping the same account', async () => {
+      const users = new InMemoryUsersRepository();
+      const before = await new AuthService(
+        authTokenService,
+        walletService,
+        verifier,
+        users,
+      ).login({ provider: 'github', token: 'ok:8' });
+      expect(before.role).toBe('USER');
+
+      const setRole = jest.spyOn(users, 'setRole');
+      const service = new AuthService(
+        authTokenService,
+        walletService,
+        verifier,
+        users,
+        undefined,
+        readAdminIdentities({
+          ADMIN_IDENTITIES: 'github:8',
+          AUTH_PROVIDER_MODE: 'oauth',
+        }),
+      );
+      const after = await service.login({ provider: 'github', token: 'ok:8' });
+      const again = await service.login({ provider: 'github', token: 'ok:8' });
+
+      expect(after).toMatchObject({
+        userId: before.userId,
+        role: 'ADMIN',
+        isNewUser: false,
+      });
+      expect(again.role).toBe('ADMIN');
+      expect(setRole).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps other accounts and the same id at another provider as USER', async () => {
+      const service = serviceWithAdmins('github:7');
+
+      const other = await service.login({ provider: 'github', token: 'ok:9' });
+      const google = await service.login({ provider: 'google', token: 'ok:7' });
+
+      expect(other.role).toBe('USER');
+      expect(google.role).toBe('USER');
+    });
+
+    it('signs in the demo-admin stub token as ADMIN', async () => {
+      const service = new AuthService(
+        authTokenService,
+        walletService,
+        new StubProviderVerifier(),
+        new InMemoryUsersRepository(),
+        undefined,
+        readAdminIdentities({ AUTH_PROVIDER_MODE: 'stub' }),
+      );
+
+      const admin = await service.login({
+        provider: 'github',
+        token: 'demo-admin',
+      });
+      const pupil = await service.login({
+        provider: 'github',
+        token: 'demo-pupil',
+      });
+
+      expect(admin.role).toBe('ADMIN');
+      expect(pupil.role).toBe('USER');
+    });
   });
 });

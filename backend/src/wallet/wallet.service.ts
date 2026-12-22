@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
 import { LEDGER_REPOSITORY, type LedgerRepository } from './ledger.repository';
 import {
+  LedgerActorType,
   LedgerEntryDto,
   LedgerTransactionRecord,
   WalletBalance,
@@ -57,19 +58,21 @@ export class WalletService {
    * US-11 (T-21): Return the held tokens of a cancelled booking to the pupil
    * by moving them from HELD back to AVAILABLE in one balanced transaction.
    * Idempotent via uniqueKey `refund:{bookingId}`: a repeated call records
-   * nothing and returns `refunded: false`.
+   * nothing and returns `refunded: false`. `createdBy` is `ADMIN` when an
+   * admin refunds the pupil by resolving a dispute (US-14).
    */
   async refundEscrow(
     pupilId: string,
     bookingId: string,
     tokenCost: number,
+    createdBy: LedgerActorType = 'USER',
   ): Promise<{ refunded: boolean; transaction: LedgerTransactionRecord }> {
     const pupilWallet = await this.ledgerStore.ensureUserWallet(pupilId);
     const result = await this.ledgerStore.recordTransaction({
       type: 'ESCROW_REFUND',
       uniqueKey: `refund:${bookingId}`,
       bookingId,
-      createdBy: 'USER',
+      createdBy,
       entries: [
         {
           walletId: pupilWallet.id,
@@ -121,13 +124,15 @@ export class WalletService {
    * US-12 (T-20): Pay the educator for a completed lesson by moving the held
    * tokens from the pupil's HELD account to the educator's AVAILABLE account.
    * Idempotent via uniqueKey `release:{bookingId}`: a repeated call records
-   * nothing and returns `released: false`.
+   * nothing and returns `released: false`. `createdBy` is `ADMIN` when an
+   * admin pays the educator by resolving a dispute (US-14).
    */
   async releaseEscrow(
     pupilId: string,
     educatorId: string,
     bookingId: string,
     tokenCost: number,
+    createdBy: LedgerActorType = 'SYSTEM',
   ): Promise<{ released: boolean; transaction: LedgerTransactionRecord }> {
     const pupilWallet = await this.ledgerStore.ensureUserWallet(pupilId);
     const educatorWallet = await this.ledgerStore.ensureUserWallet(educatorId);
@@ -135,7 +140,7 @@ export class WalletService {
       type: 'ESCROW_RELEASE',
       uniqueKey: `release:${bookingId}`,
       bookingId,
-      createdBy: 'SYSTEM',
+      createdBy,
       entries: [
         {
           walletId: pupilWallet.id,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError } from "../api/client"
 import { getMyProfile, updateMyProfile } from "../api/users"
 import type { AuthSession, AvailabilitySlot, DayOfWeek, ProfileUpdateRequest, UserProfile } from "../types/api"
@@ -33,6 +33,14 @@ function sameAvailability(a: AvailabilitySlot[], b: AvailabilitySlot[]): boolean
   )
 }
 
+function formatApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    const base = err.detail ? `${err.message}: ${err.detail}` : err.message
+    return err.code ? `${base} (${err.code})` : base
+  }
+  return err instanceof Error ? err.message : fallback
+}
+
 export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [displayName, setDisplayName] = useState("")
@@ -45,12 +53,19 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
   const [newEnd, setNewEnd] = useState("20:00")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
+
+  const onUnauthorizedRef = useRef(onUnauthorized)
+  useEffect(() => {
+    onUnauthorizedRef.current = onUnauthorized
+  }, [onUnauthorized])
 
   const loadProfile = useCallback(async () => {
     setLoading(true)
-    setError(null)
+    setLoadError(null)
+    setSaveError(null)
     try {
       const data = await getMyProfile(session)
       setProfile(data)
@@ -60,12 +75,12 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
       setInterestsText((data.interests ?? []).join(", "))
       setAvailability(data.availability ?? [])
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return onUnauthorized()
-      setError(err instanceof ApiError ? err.message : "Could not load profile.")
+      if (err instanceof ApiError && err.status === 401) return onUnauthorizedRef.current()
+      setLoadError(formatApiError(err, "Could not load profile."))
     } finally {
       setLoading(false)
     }
-  }, [session, onUnauthorized])
+  }, [session])
 
   useEffect(() => {
     void loadProfile()
@@ -82,7 +97,7 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setSaving(true)
-    setError(null)
+    setSaveError(null)
     setSavedNotice(null)
 
     const payload: ProfileUpdateRequest = {}
@@ -124,7 +139,7 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
       setSavedNotice("Profile updated.")
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized()
-      setError(err instanceof ApiError ? err.message : "Failed to update profile.")
+      setSaveError(formatApiError(err, "Failed to update profile."))
     } finally {
       setSaving(false)
     }
@@ -132,112 +147,138 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
 
   if (loading) {
     return (
-      <p className="muted" role="status">
-        Loading profile...
-      </p>
+      <section className="card" aria-labelledby="profile-heading">
+        <p className="eyebrow">Account &amp; Availability</p>
+        <h2 id="profile-heading">My Profile</h2>
+        <p className="loading-state" role="status">
+          Loading profile...
+        </p>
+      </section>
     )
   }
 
   return (
-    <section className="panel" aria-labelledby="profile-heading">
+    <section className="card" aria-labelledby="profile-heading">
+      <p className="eyebrow">Account &amp; Availability</p>
       <h2 id="profile-heading">My Profile</h2>
       <p className="muted">
         User ID: {profile?.userId ?? session.userId} · Role: {profile?.role ?? session.role ?? "USER"}
       </p>
-      {error ? (
+      {loadError ? (
         <div className="error-banner" role="alert">
-          <span>{error}</span>{" "}
+          <span>{loadError}</span>
           <button type="button" className="btn-secondary" onClick={() => void loadProfile()} disabled={loading}>
             Retry
           </button>
         </div>
       ) : null}
+      {saveError ? (
+        <p className="error-banner" role="alert">
+          {saveError}
+        </p>
+      ) : null}
       {savedNotice ? (
-        <p className="status-banner" role="status">
+        <p className="success-banner" role="status">
           {savedNotice}
         </p>
       ) : null}
-      <form onSubmit={(e) => void handleSubmit(e)} className="stack">
-        <label htmlFor="profile-display-name">Display name</label>
-        <input
-          id="profile-display-name"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          disabled={saving}
-        />
+      <form onSubmit={(e) => void handleSubmit(e)} className="stack-form">
+        <label className="field" htmlFor="profile-display-name">
+          <span>Display name</span>
+          <input
+            id="profile-display-name"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            disabled={saving}
+          />
+        </label>
 
-        <label htmlFor="profile-bio">Bio</label>
-        <textarea
-          id="profile-bio"
-          rows={3}
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          disabled={saving}
-        />
+        <label className="field" htmlFor="profile-bio">
+          <span>Bio</span>
+          <textarea
+            id="profile-bio"
+            rows={3}
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            disabled={saving}
+          />
+        </label>
 
-        <label htmlFor="profile-skills">Skills (comma-separated)</label>
-        <input
-          id="profile-skills"
-          value={skillsText}
-          onChange={(e) => setSkillsText(e.target.value)}
-          placeholder="Math, Python, React"
-          disabled={saving}
-        />
+        <div className="form-row">
+          <label className="field" htmlFor="profile-skills">
+            <span>Skills (comma-separated)</span>
+            <input
+              id="profile-skills"
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
+              placeholder="Math, Python, React"
+              disabled={saving}
+            />
+          </label>
 
-        <label htmlFor="profile-interests">Interests (comma-separated)</label>
-        <input
-          id="profile-interests"
-          value={interestsText}
-          onChange={(e) => setInterestsText(e.target.value)}
-          placeholder="Algorithms, UI Design"
-          disabled={saving}
-        />
+          <label className="field" htmlFor="profile-interests">
+            <span>Interests (comma-separated)</span>
+            <input
+              id="profile-interests"
+              value={interestsText}
+              onChange={(e) => setInterestsText(e.target.value)}
+              placeholder="Algorithms, UI Design"
+              disabled={saving}
+            />
+          </label>
+        </div>
 
         <fieldset className="sub-panel">
           <legend>Availability</legend>
-          <div className="actions">
-            <label htmlFor="availability-day">Day</label>
-            <select
-              id="availability-day"
-              value={newDay}
-              onChange={(e) => setNewDay(e.target.value as DayOfWeek)}
-              disabled={saving}
-            >
-              {DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {day}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="availability-start">Start</label>
-            <input
-              id="availability-start"
-              type="time"
-              value={newStart}
-              onChange={(e) => setNewStart(e.target.value)}
-              disabled={saving}
-            />
-            <label htmlFor="availability-end">End</label>
-            <input
-              id="availability-end"
-              type="time"
-              value={newEnd}
-              onChange={(e) => setNewEnd(e.target.value)}
-              disabled={saving}
-            />
-            <button type="button" className="btn" onClick={handleAddSlot} disabled={saving}>
+          <div className="availability-controls">
+            <label className="field" htmlFor="availability-day">
+              <span>Day</span>
+              <select
+                id="availability-day"
+                value={newDay}
+                onChange={(e) => setNewDay(e.target.value as DayOfWeek)}
+                disabled={saving}
+              >
+                {DAYS.map((day) => (
+                  <option key={day} value={day}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" htmlFor="availability-start">
+              <span>Start</span>
+              <input
+                id="availability-start"
+                type="time"
+                value={newStart}
+                onChange={(e) => setNewStart(e.target.value)}
+                disabled={saving}
+              />
+            </label>
+            <label className="field" htmlFor="availability-end">
+              <span>End</span>
+              <input
+                id="availability-end"
+                type="time"
+                value={newEnd}
+                onChange={(e) => setNewEnd(e.target.value)}
+                disabled={saving}
+              />
+            </label>
+            <button type="button" className="btn-secondary" onClick={handleAddSlot} disabled={saving}>
               Add slot
             </button>
           </div>
           {availability.length === 0 ? (
-            <p className="muted">No availability slots added.</p>
+            <p className="empty-state">No availability slots added.</p>
           ) : (
-            <ul className="stack">
+            <ul className="slot-list">
               {availability.map((slot, index) => (
-                <li key={`${slot.dayOfWeek}-${slot.startTime}-${slot.endTime}-${index}`}>
+                <li key={`${slot.dayOfWeek}-${slot.startTime}-${slot.endTime}-${index}`} className="slot-item">
                   <span>
                     {slot.dayOfWeek} {slot.startTime}–{slot.endTime}
-                  </span>{" "}
+                  </span>
                   <button
                     type="button"
                     className="btn-secondary"
@@ -252,7 +293,7 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
           )}
         </fieldset>
 
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button type="submit" className="btn-primary" disabled={saving}>
           {saving ? "Saving..." : "Save profile"}
         </button>
       </form>

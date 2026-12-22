@@ -59,5 +59,25 @@ describe("AdminDisputesView", () => {
     const select = await screen.findByLabelText("Filter disputes by status")
     const options = Array.from(select.querySelectorAll("option")).map((o) => o.value)
     expect(options).toEqual(["", "OPEN", "RESOLVED_REFUND", "RESOLVED_RELEASE"])
+    expect(screen.getByText("No disputes found.")).toBeInTheDocument()
+  })
+
+  it("shows loading status, retries on failure, and blocks non-admin users", async () => {
+    const listSpy = vi
+      .spyOn(adminDisputesApi, "listAdminDisputes")
+      .mockRejectedValueOnce(new Error("Disputes unavailable"))
+      .mockResolvedValueOnce([openDispute])
+
+    render(<AdminDisputesView session={adminSession} onUnauthorized={vi.fn()} />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading disputes...")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Disputes unavailable")
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
+    await screen.findByText(/Dispute #d-1/)
+
+    render(<AdminDisputesView session={{ ...adminSession, role: "USER" }} onUnauthorized={vi.fn()} />)
+    expect(screen.getByText("Admin access is required to view disputes.")).toBeInTheDocument()
   })
 })

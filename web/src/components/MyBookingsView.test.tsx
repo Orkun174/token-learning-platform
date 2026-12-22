@@ -192,4 +192,16 @@ describe('MyBookingsView', () => {
     expect(screen.queryByRole('button', { name: 'Open Dispute' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rate Participant' })).not.toBeInTheDocument()
   })
+
+  it('shows retry button when fetching bookings fails', async () => {
+    vi.mocked(listBookings)
+      .mockRejectedValueOnce(new Error('Bookings service down'))
+      .mockResolvedValueOnce([booking])
+    const { onSetBookings } = renderView()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bookings service down')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(onSetBookings).toHaveBeenCalledWith([booking]))
+  })
 })

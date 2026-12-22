@@ -2,7 +2,7 @@
 
 Owner: Product Owner. This scenario walks through the final product in one story: sign-in, profile and availability, lesson listing, date search, booking and escrow, a dispute resolved by the administrator, a second booking that survives a restart, and its completion with the ratings. It covers the Must and Should stories and US-02.
 
-The live presentation uses the [short demo](#short-demo-about-7-minutes). The full scenario under [Steps](#steps) is for the rehearsal and for questions about a single story.
+The live presentation uses the [short demo](#short-demo-about-5-minutes). The full scenario under [Steps](#steps) is for the rehearsal and for questions about a single story.
 
 ## Before the demo
 
@@ -31,36 +31,24 @@ AVAILABILITY_TIME_ZONE=Europe/Istanbul
 | Pupil | Demo Pupil | none |
 | Administrator | Demo Admin | none |
 
-## Short demo (about 7 minutes)
+## Short demo (about 5 minutes)
 
-No step waits for a lesson to end. One dispute is prepared before the demo. When the administrator releases its tokens to the educator, that lesson is completed at once.
+The DevOps engineer runs it on one computer in the demo mode. Nothing has to be prepared and no step waits for a lesson to end. The other members answer questions about their own work in the sprints.
 
-### Preparation (about 5 minutes, on the day before or earlier the same day)
+Start from a clean database: run `docker compose down -v`, then start the demo mode. Use a normal window for the educator and a private window for the pupil.
 
-1. Run `docker compose down -v`, then start the demo mode.
-2. Demo Educator sets the display name "Ayşe Kaya" and publishes a lesson: Python, BEGINNER, **15 minutes**, **10 tokens**.
-3. A second pupil books that lesson 2 to 3 minutes ahead. To sign in as the second pupil, type `demo-pupil-2` in the token box and select **Continue with GitHub**. This keeps the 10 tokens of Demo Pupil for the live booking.
-4. Demo Educator confirms the booking.
-5. When the lesson has started, the second pupil opens a dispute: reason "Other", details "Audio problem".
-6. Sign out in every window and switch back with `docker compose up -d`.
+| # | Action | Expected result |
+|---|---|---|
+| 1 | Sign in as Demo Educator and publish a lesson: Python, BEGINNER, 60 minutes, 10 tokens | The lesson is in the list with its price indicator. The educator has 10 tokens |
+| 2 | Sign in as Demo Pupil in the private window, search "Python" and request the lesson for the next day | The booking is PENDING. The pupil still has 10 tokens |
+| 3 | As the educator, select **Refresh** in My Bookings and confirm the booking | The booking is CONFIRMED and has a meeting link |
+| 4 | As the pupil, select **Refresh** in My Bookings, then open the wallet | The balance is 0 and 10 tokens are held in escrow |
 
-The data stays when Docker or the computer is closed. After the preparation, do not run `docker compose down -v` and do not resolve the dispute. Every rehearsal uses up the prepared dispute, so repeat the preparation after it.
+Show these only if someone asks:
 
-### Live steps
-
-| # | Time | Action | Expected result | Presenter |
-|---|---|---|---|---|
-| 1 | 1 min | Explains the problem and the idea of the product | | Product Owner |
-| 2 | 1 min | Signs in with their own GitHub account, signs out and starts the demo mode | GitHub sign-in works. The sign-in page then shows the demo buttons | DevOps engineer |
-| 3 | 1 min | Explains the architecture while the demo mode starts | | Architect |
-| 4 | 1 min | Demo Pupil searches "Python" and opens the lesson | The lesson of Ayşe Kaya is still there after the switch, with its price indicator | Scrum Master |
-| 5 | 1.5 min | Demo Pupil requests the lesson for the next day, Demo Educator confirms it, both select **Refresh** in My Bookings | PENDING, then CONFIRMED. The pupil's balance drops from 10 to 0 and the tokens are held in escrow | Implementation engineer |
-| 6 | 1 min | Demo Admin opens Admin and selects **Release** on the prepared dispute. Demo Educator selects **Refresh** in My Bookings and rates the second pupil | The educator's balance goes from 10 to 20, the prepared booking is COMPLETED and the rating is saved | QA engineer |
-| 7 | 0.5 min | Names the tests and the CI checks | | QA engineer |
-
-The times and the presenters are a proposal, to be agreed and measured in the rehearsal (#228).
-
-If someone asks what happens without a dispute: the tokens go to the educator automatically 24 hours after the end of the lesson (`DISPUTE_WINDOW_HOURS`, set to 3 minutes for the demo).
+- **Real sign-in:** switch to the normal mode with `docker compose up -d` and sign in with GitHub.
+- **What happens after the lesson:** the tokens go to the educator automatically 24 hours after the end of the lesson (`DISPUTE_WINDOW_HOURS`, set to 3 minutes for the demo).
+- **Dispute:** the pupil can open one when the lesson has started. Demo Admin then selects **Release** (the educator gets the tokens and the lesson is completed) or **Refund** (the pupil gets them back).
 
 ## Steps
 
@@ -97,7 +85,7 @@ If someone asks what happens without a dispute: the tokens go to the educator au
 
 ## Who presents what
 
-A proposal for the full scenario, to be agreed by the team in #228. The presenters of the short demo are in its own table.
+A proposal for the full scenario, to be agreed by the team in #228.
 
 | Order | Part | Steps | Presenter |
 |---|---|---|---|

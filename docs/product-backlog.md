@@ -156,7 +156,7 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 
 | Story | Issue | Owner | Final status |
 | --- | --- | --- | --- |
-| US-01 | #110 | Arda | Implemented; the web sign-in is part of #218 |
+| US-01 | #110 | Arda | Implemented; the web application offers GitHub sign-in, Google sign-in is supported by the API only |
 | US-03 | #112 | Alperen | Implemented |
 | US-04 | #111 | Alperen | Implemented |
 | US-05 | #123 | Alperen | Implemented |
@@ -167,10 +167,10 @@ Product Owner decision of December 14, 2026. All Must and Should stories are in 
 | US-10 | #117 | Alperen | Implemented |
 | US-11 | #119 | Arda | Implemented |
 | US-12 | #118 | Arda | Implemented |
-| US-15 | #121 | Orkun | Implemented; the web button is part of #217 |
-| US-02 | #126 | Onur | Partly implemented; the API is done, the profile screen is part of #237 |
+| US-15 | #121 | Orkun | Implemented |
+| US-02 | #126 | Onur | Implemented; the lesson search uses the availability, not the skills |
 | US-13 | #120 | Alperen | Implemented |
-| US-14 | #124 | Alperen | Partly implemented; the API is done, the administrator screen is part of #237 |
+| US-14 | #124 | Alperen | Implemented; there is no audit log screen (US-21) |
 | US-17 | #122 | Alperen | Implemented |
 | US-16 | #125 | Orkun | Out of scope |
 | US-18 | #127 | Onur | Out of scope |
@@ -190,6 +190,8 @@ These ideas are not part of the final scope. They are kept here so that the team
 - **Dark mode.** The web app has one light theme now.
 - **Own video link.** Lessons use a Jitsi Meet room. An educator could enter their own Zoom or Google Meet link instead.
 - **Messaging screen.** US-20 has an API, but no screen yet.
+- **Price offers.** A pupil could offer a different price to the educator. A stakeholder asked for it ([stakeholder-validation.md](stakeholder-validation.md)).
+- **A better profile screen.** A stakeholder did not like the design of the profile screen ([stakeholder-validation.md](stakeholder-validation.md)).
 - **Email notifications (US-16, #125).** A user receives an email when a booking is confirmed and before the lesson starts. The settings `EMAIL_PROVIDER` and `SMTP_URL` and the `mailpit` test inbox are already prepared, but the code does not read them yet.
 - **The out of scope stories.** US-16, US-18, US-19 and US-21 stay in the backlog with Could priority.
 
@@ -199,3 +201,7 @@ These ideas are not part of the final scope. They are kept here so that the team
 - **Weekly availability only.** An educator sets a weekly pattern (day and time), not single dates. The date search hides educators who are not available on that day.
 - **One time zone.** The weekly availability is read in one zone for everyone (`Europe/Istanbul`, set with `AVAILABILITY_TIME_ZONE`), so a user in another zone sees the times of that zone.
 - **No email notifications.** The system does not send emails, so a user is not told by email when a booking is confirmed (US-16). The booking status is shown on the "My bookings" screen of the web app. The email settings in `.env.example` are prepared for a later version.
+- **Skills are not searched.** The profile stores skills and interests, but the lesson search does not use them.
+- **No Google button.** The web application signs users in with GitHub only.
+- **No live updates.** An open page does not change by itself when the other person acts; the user selects **Refresh** or opens the page again.
+- **Jitsi sign-in.** meet.jit.si asks the first person in a meeting room to sign in.

@@ -112,7 +112,7 @@ Priority follows the backlog order (1 = highest). Each requirement lists its use
 | FR-02 | The system shall reject an invalid or expired provider token with 401 `INVALID_PROVIDER_TOKEN`. | US-01 | `POST /auth/login` |
 | FR-03 | The system shall create the user account on first sign-in and mark the user as new. | US-01 | `POST /auth/login` |
 | FR-04 | The system shall let a user edit a profile with skills, interests and availability. | US-02 | `GET /users/me` (`getMyProfile`), `PATCH /users/me` (`updateMyProfile`) |
-| FR-05 | The system shall reject an invalid availability range with 400, and shall use skills and availability in lesson search. | US-02 | `PATCH /users/me` (`updateMyProfile`), `GET /lessons` (`searchLessons`) |
+| FR-05 | The system shall reject an invalid availability range with 400, and shall use skills and availability in lesson search. In the final version the search uses the availability only; skills are not used. | US-02 | `PATCH /users/me` (`updateMyProfile`), `GET /lessons` (`searchLessons`) |
 
 ### 3.2 E2 – Wallet and Ledger
 
@@ -243,7 +243,7 @@ Every functional requirement is linked to its user story, the GitHub issue of th
 
 | FR | User story | Story issue | Epic / feature | OpenAPI operation |
 |---|---|---|---|---|
-| FR-01 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
+| FR-01 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`), `GET /auth/github/start` (`startGithubSignIn`), `GET /auth/github/callback` (`finishGithubSignIn`) |
 | FR-02 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
 | FR-03 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
 | FR-04 | US-02 | #126 | E1 / F-02 | `GET /users/me` (`getMyProfile`), `PATCH /users/me` (`updateMyProfile`) |
@@ -264,10 +264,10 @@ Every functional requirement is linked to its user story, the GitHub issue of th
 | FR-19 | US-11 | #119 | E4 / F-08 | `POST /bookings/{bookingId}/cancel` (`cancelBooking`) |
 | FR-20 | US-13 | #120 | E4 / F-09 | `POST /bookings/{bookingId}/disputes` (`openDispute`) |
 | FR-21 | US-14 | #124 | E4 / F-09 | `GET /admin/disputes` (`listDisputes`), `POST /admin/disputes/{disputeId}/resolution` (`resolveDispute`) |
-| FR-22 | US-15 | #121 | E5 / F-10 | `GET /bookings/{bookingId}` (`getBooking`) |
+| FR-22 | US-15 | #121 | E5 / F-10 | `GET /bookings/{bookingId}` (`getBooking`), `GET /bookings` (`listBookings`) |
 | FR-23 | US-16 | #125 | E5 / F-11 | No endpoint: the server sends the emails after `confirmBooking` and before the lesson starts |
 | FR-24 | US-17 | #122 | E6 / F-12 | `POST /bookings/{bookingId}/ratings` (`rateBooking`) |
-| FR-25 | US-17 | #122 | E6 / F-12 | `POST /bookings/{bookingId}/ratings` (`rateBooking`) |
+| FR-25 | US-17 | #122 | E6 / F-12 | `POST /bookings/{bookingId}/ratings` (`rateBooking`), `GET /users/{userId}` (`getUserProfile`, in the contract only, not implemented) |
 | FR-26 | US-18 | #127 | E7 / F-13 | `POST /contents` (`publishContent`), `GET /users/{userId}/contents` (`listUserContents`), `GET /contents/{contentId}` (`getContent`) |
 | FR-27 | US-19 | #128 | E7 / F-14 | No endpoint: monthly scheduled job; the `CONTENT_REWARD` entry is read with `GET /wallet/transactions` |
 | FR-28 | US-20 | #129 | E8 / F-15 | `GET /bookings/{bookingId}/messages` (`listBookingMessages`), `POST /bookings/{bookingId}/messages` (`sendBookingMessage`) |

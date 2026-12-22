@@ -1,5 +1,5 @@
 import { BrandLogo } from "./components/BrandLogo"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
 import { ApiStatus } from "./components/ApiStatus"
 import { CreateLessonView } from "./components/CreateLessonView"
@@ -48,28 +48,28 @@ useEffect(() => {
   return () => window.removeEventListener("popstate", handlePopState)
 }, [session])
 
-  function navigate(nextRoute: AppRoute) {
+  const navigate = useCallback((nextRoute: AppRoute) => {
     setSelectedLesson(null)
     setRoute(nextRoute)
     if (window.location.pathname !== nextRoute) window.history.pushState({}, "", nextRoute)
-  }
+  }, [])
 
-function handleAuthenticated(newSession: AuthSession) {
-  saveStoredSession(newSession)
-  setSession(newSession)
-  setIsGitHubCallback(false)
-  setShowWelcomeBanner(Boolean(newSession.isNewUser))
-  navigate("/lessons")
-}
+  const handleAuthenticated = useCallback((newSession: AuthSession) => {
+    saveStoredSession(newSession)
+    setSession(newSession)
+    setIsGitHubCallback(false)
+    setShowWelcomeBanner(Boolean(newSession.isNewUser))
+    navigate("/lessons")
+  }, [navigate])
 
-  function handleSignOut() {
+  const handleSignOut = useCallback(() => {
     clearStoredSession()
     setSession(null)
     setSelectedLesson(null)
     setBookings([])
     setShowWelcomeBanner(false)
     navigate("/sign-in")
-  }
+  }, [navigate])
 
   function upsertBooking(booking: Booking) {
     setBookings((prev) => [booking, ...prev.filter((item) => item.id !== booking.id)])
@@ -77,22 +77,38 @@ function handleAuthenticated(newSession: AuthSession) {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
         <div className="brand"><BrandLogo /><ApiStatus /></div>
         {session ? (
           <nav className="topnav" aria-label="Primary">
             {NAV_ITEMS.map((item) => (
-              <button key={item.route} type="button" className={route === item.route ? "nav-btn active" : "nav-btn"} onClick={() => navigate(item.route)}>{item.label}</button>
+              <button
+                key={item.route}
+                type="button"
+                className={route === item.route ? "nav-btn active" : "nav-btn"}
+                aria-current={route === item.route ? "page" : undefined}
+                onClick={() => navigate(item.route)}
+              >
+                {item.label}
+              </button>
             ))}
             {session.role === "ADMIN" ? (
-              <button type="button" className={route === "/admin" ? "nav-btn active" : "nav-btn"} onClick={() => navigate("/admin")}>Admin</button>
+              <button
+                type="button"
+                className={route === "/admin" ? "nav-btn active" : "nav-btn"}
+                aria-current={route === "/admin" ? "page" : undefined}
+                onClick={() => navigate("/admin")}
+              >
+                Admin
+              </button>
             ) : null}
             <span className="user-pill">{session.userId}</span>
             <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>Sign Out</button>
           </nav>
         ) : null}
       </header>
-      <main className="app-main">
+      <main id="main-content" className="app-main">
         {isGitHubCallback ? (
           <GitHubCallbackView
             onAuthenticated={handleAuthenticated}

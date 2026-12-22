@@ -48,8 +48,13 @@ export function LessonSearchView({ session, onSelectLesson, onCreateNew, onUnaut
         <label className="field"><span>Available To</span><input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <div className="filter-actions"><button type="submit" className="btn-primary" disabled={loading}>Search</button><button type="button" className="btn-secondary" onClick={handleReset} disabled={loading}>Reset</button></div>
       </form>
-      {error ? <p role="alert" className="error-banner">{error}</p> : null}
-      {loading ? <p className="muted">Searching lessons...</p> : lessons.length === 0 ? <p className="muted">No lessons match your filters.</p> : (
+      {error ? (
+        <div role="alert" className="error-banner">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => void runSearch()} disabled={loading}>Retry</button>
+        </div>
+      ) : null}
+      {loading ? <p className="loading-state" role="status">Searching lessons...</p> : lessons.length === 0 ? <p className="empty-state">No lessons match your filters.</p> : (
         <div className="lesson-grid">
           {lessons.map((lesson) => (
             <article key={lesson.id} className="lesson-card">

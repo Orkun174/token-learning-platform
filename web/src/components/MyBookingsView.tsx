@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { cancelBooking, confirmBooking, listBookings, openDispute, rateBooking } from "../api/bookings"
 import { ApiError } from "../api/client"
 import type { AuthSession, Booking, BookingStatus, DisputeReason } from "../types/api"
@@ -26,21 +26,34 @@ export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooki
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  function handleApiErr(err: unknown, fallback: string) {
-    if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
-    setError(err instanceof ApiError && err.detail ? `${err.message}: ${err.detail}` : err instanceof Error ? err.message : fallback)
-  }
-
+  const onSetBookingsRef = useRef(onSetBookings)
+  const onUnauthorizedRef = useRef(onUnauthorized)
   useEffect(() => {
-    let active = true
+    onSetBookingsRef.current = onSetBookings
+    onUnauthorizedRef.current = onUnauthorized
+  }, [onSetBookings, onUnauthorized])
+
+  const handleApiErr = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.status === 401) { onUnauthorizedRef.current(); return }
+    setError(err instanceof ApiError && err.detail ? `${err.message}: ${err.detail}` : err instanceof Error ? err.message : fallback)
+  }, [])
+
+  const loadBookings = useCallback(async () => {
     setLoading(true)
     setError(null)
-    listBookings(session)
-      .then((items) => { if (active) onSetBookings(items) })
-      .catch((err) => { if (active) handleApiErr(err, "Could not load your bookings.") })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [session])
+    try {
+      const items = await listBookings(session)
+      onSetBookingsRef.current(items)
+    } catch (err) {
+      handleApiErr(err, "Could not load your bookings.")
+    } finally {
+      setLoading(false)
+    }
+  }, [session, handleApiErr])
+
+  useEffect(() => {
+    void loadBookings()
+  }, [loadBookings])
 
   async function handleTransition(bookingId: string, action: "confirm" | "cancel") {
     setBusyId(bookingId)
@@ -90,8 +103,13 @@ export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooki
         ))}
       </div>
       {notice ? <p role="status" className="success-banner">{notice}</p> : null}
-      {error ? <p role="alert" className="error-banner">{error}</p> : null}
-      {loading ? <p className="muted">Loading your bookings...</p> : filtered.length === 0 ? <p className="muted">No bookings in this view. Book a lesson from Lesson Search.</p> : (
+      {error ? (
+        <div role="alert" className="error-banner">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => void loadBookings()} disabled={loading}>Retry</button>
+        </div>
+      ) : null}
+      {loading ? <p className="loading-state" role="status">Loading your bookings...</p> : filtered.length === 0 ? <p className="empty-state">No bookings in this view. Book a lesson from Lesson Search.</p> : (
         <div className="booking-list">
           {filtered.map((b) => {
             const isEducator = b.educatorId === session.userId

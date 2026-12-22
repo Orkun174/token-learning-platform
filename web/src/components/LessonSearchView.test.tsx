@@ -273,16 +273,19 @@ describe('LessonSearchView', () => {
     ).toHaveTextContent('Network error')
   })
 
-  it('handles unexpected errors', async () => {
-    vi.mocked(searchLessons).mockRejectedValue(
-      'Unexpected failure',
-    )
+  it('handles unexpected errors and retries', async () => {
+    vi.mocked(searchLessons)
+      .mockRejectedValueOnce('Unexpected failure')
+      .mockResolvedValueOnce([])
 
     renderView()
 
     expect(
       await screen.findByRole('alert'),
     ).toHaveTextContent('Failed to load lessons.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No lessons match your filters.')).toBeInTheDocument()
   })
 
   it('opens the lesson creation view', async () => {

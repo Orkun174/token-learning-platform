@@ -43,3 +43,45 @@ The answers were given in Turkish and are translated here.
 | Messaging and price offers | Future work: US-20 ([#129](https://github.com/Orkun174/token-learning-platform/issues/129)) has an API only, and price offers are not in scope |
 
 [#295](https://github.com/Orkun174/token-learning-platform/issues/295) also has two items from the Product Owner's own check. They are not part of this tester's feedback.
+
+## Session 2
+
+- **Date:** December 22, 2026
+- **Tester:** university student, not a team member
+- **Run by:** Scrum Master
+- **Version:** `develop` after [#296](https://github.com/Orkun174/token-learning-platform/pull/296)
+- **Setup:** local demo mode (in-memory API and Vite dev server)
+
+### Tasks (session 2)
+
+The same six tasks as in session 1.
+
+| Task | Result |
+|---|---|
+| 1. Guess what the application is for | "An application related to education." |
+| 2. Sign in as Demo Educator and find the balance | Completed without difficulty |
+| 3. Publish a lesson and comment on the suggested price | Completed without difficulty. "I don't know, I have no idea about tokens." |
+| 4. Sign out and sign in as Demo Pupil | Completed without difficulty |
+| 5. Search for a lesson, comment on the price and request a booking | Completed without difficulty. Found the price expensive |
+| 6. Check the tokens after the request | "They are still there." |
+
+### Answers (session 2)
+
+The answers were given in Turkish and are translated here.
+
+| Question | Answer |
+|---|---|
+| What is the application for? | "An application where you take lessons." |
+| Where did you get stuck? | "It has a simple UI, I didn't get stuck." |
+| Was paying with tokens clear? | "Yes." |
+| Was the price information useful? | "It was nice." |
+| Would you use it? Score from 1 to 5 | "I would use it, 4/5." |
+| What would you change? | "I would add buying tokens with money and a review system." |
+
+### Decisions of the Product Owner (session 2)
+
+| Feedback | Decision |
+|---|---|
+| Buying tokens with money | Not accepted: out of scope in the SRS, a token has no monetary value |
+| A review system | Already in the product: after a completed lesson both sides rate each other from 1 to 5 with a comment (US-17). The tasks did not reach a completed lesson |
+| The price seemed high and the value of a token was unclear | Not changed for this release |

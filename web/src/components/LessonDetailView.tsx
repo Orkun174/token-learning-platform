@@ -29,7 +29,7 @@ export function LessonDetailView({ session, lesson, onBack, onBooked, onUnauthor
     <section className="card" aria-labelledby="lesson-detail-heading">
       <button type="button" className="btn-secondary" onClick={onBack}>← Back to Search</button>
       <div className="detail-header"><span className="badge">{lesson.level}</span><h2 id="lesson-detail-heading">{lesson.subject}</h2></div>
-      <p className="muted">Educator {lesson.educatorId}{lesson.educatorRating != null ? ` · ★ ${lesson.educatorRating.toFixed(1)}` : ""} · {lesson.durationMinutes} minutes</p>
+      <p className="muted">Educator {lesson.educatorName?.trim() || lesson.educatorId}{lesson.educatorRating != null ? ` · ★ ${lesson.educatorRating.toFixed(1)}` : ""} · {lesson.durationMinutes} minutes</p>
       <p>{lesson.description ?? "One-on-one peer tutoring session."}</p>
       <div className="guidance-box"><div><strong>{lesson.price} tokens</strong><p className="muted">Suggested price: {lesson.suggestedPrice} tokens · Tokens are held in escrow when the educator confirms.</p></div></div>
       <form className="stack-form" onSubmit={handleSubmit}>

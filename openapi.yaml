@@ -1146,6 +1146,7 @@ components:
           properties:
             id: { type: string, example: lsn-301 }
             educatorId: { type: string, example: edu-202 }
+            educatorName: { type: string, example: Ayşe K. }
             educatorRating: { type: number, minimum: 0, maximum: 5, example: 4.6 }
             suggestedPrice: { type: integer, example: 10 }
             priceIndicator:

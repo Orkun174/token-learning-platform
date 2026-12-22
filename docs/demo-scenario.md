@@ -2,6 +2,8 @@
 
 Owner: Product Owner. This scenario walks through the final product in one story: sign-in, profile and availability, lesson listing, date search, booking and escrow, a dispute resolved by the administrator, a second booking that survives a restart, and its completion with the ratings. It covers the Must and Should stories and US-02.
 
+The live presentation uses the [short demo](#short-demo-about-5-minutes). The full scenario under [Steps](#steps) is for the rehearsal and for questions about a single story.
+
 ## Before the demo
 
 - **Computer:** the demo runs on the DevOps engineer's MacBook. The backup is the Product Owner's Mac. Both need Docker.
@@ -28,6 +30,25 @@ AVAILABILITY_TIME_ZONE=Europe/Istanbul
 | Educator | Demo Educator | none |
 | Pupil | Demo Pupil | none |
 | Administrator | Demo Admin | none |
+
+## Short demo (about 5 minutes)
+
+The DevOps engineer runs it on one computer in the demo mode. Nothing has to be prepared and no step waits for a lesson to end. The other members answer questions about their own work in the sprints.
+
+Start from a clean database: run `docker compose down -v`, then start the demo mode. Use a normal window for the educator and a private window for the pupil.
+
+| # | Action | Expected result |
+|---|---|---|
+| 1 | Sign in as Demo Educator and publish a lesson: Python, BEGINNER, 60 minutes, 10 tokens | The lesson is in the list with its price indicator. The educator has 10 tokens |
+| 2 | Sign in as Demo Pupil in the private window, search "Python" and request the lesson for the next day | The booking is PENDING. The pupil still has 10 tokens |
+| 3 | As the educator, select **Refresh** in My Bookings and confirm the booking | The booking is CONFIRMED and has a meeting link |
+| 4 | As the pupil, select **Refresh** in My Bookings, then open the wallet | The balance is 0 and 10 tokens are held in escrow |
+
+Show these only if someone asks:
+
+- **Real sign-in:** switch to the normal mode with `docker compose up -d` and sign in with GitHub.
+- **What happens after the lesson:** the tokens go to the educator automatically 24 hours after the end of the lesson (`DISPUTE_WINDOW_HOURS`, set to 3 minutes for the demo).
+- **Dispute:** the pupil can open one when the lesson has started. Demo Admin then selects **Release** (the educator gets the tokens and the lesson is completed) or **Refund** (the pupil gets them back).
 
 ## Steps
 
@@ -59,16 +80,12 @@ AVAILABILITY_TIME_ZONE=Europe/Istanbul
 
 - **The first booking (steps 13 to 17) needs no waiting.** A dispute can be opened as soon as the lesson starts, so it takes about 2 to 3 minutes. After the refund the pupil has 10 tokens again and the slot of the educator is free, which is why the second booking in step 18 works. Two active bookings of one educator cannot overlap, and one booking holds all 10 tokens.
 - **The second booking (steps 18 to 21)** needs about 20 minutes to complete. Show the restart while it runs and finish with its completion and the ratings.
-- The whole demo takes about **25 to 30 minutes**. If there is less time, use a prepared booking:
-  - Run `docker compose down -v` before the preparation, not during the demo.
-  - About 25 minutes before the demo, in the demo mode, publish a 15-minute lesson as Demo Educator, book it with a second pupil and confirm it. For the second pupil, type `demo-pupil-2` in the token box and select **Continue with GitHub**. This keeps the 10 tokens of Demo Pupil.
-  - Switch back with `docker compose up -d` for step 2.
-  - In the demo, skip step 1 and show steps 20 and 21 on the prepared booking (the second pupil rates). In step 3 the educator's balance is 20 instead of 10.
+- The full scenario takes about **25 to 30 minutes**. The live presentation uses the short demo above.
 - Rehearse it twice from a clean start (issue #228) and check the timing there, including the switch to the demo mode in step 2.
 
 ## Who presents what
 
-A proposal, to be agreed by the team in #228.
+A proposal for the full scenario, to be agreed by the team in #228.
 
 | Order | Part | Steps | Presenter |
 |---|---|---|---|
@@ -88,7 +105,7 @@ A proposal, to be agreed by the team in #228.
 
 - **GitHub sign-in fails:** skip it, switch to the demo mode directly and say that the real sign-in needs an OAuth application registered at the provider.
 - **Docker does not start:** use the second computer. As a last resort run the API and the web application without Docker (`npm run start:dev` in `backend` and `npm run dev` in `web`); the data is then kept in memory only.
-- **The lesson takes too long to complete:** prepare a booking as described in "Order and timing", so a completed lesson is already there for steps 20 and 21.
+- **The lesson takes too long to complete:** the pupil opens a dispute on it and the administrator selects **Release**. The lesson is completed at once, so steps 20 and 21 can be shown on it.
 - **The video service is not reachable:** the booking and the tokens are not affected (BR-11); show the generated link only.
 
 ## Notes for the demo

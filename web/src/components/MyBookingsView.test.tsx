@@ -107,6 +107,7 @@ describe('MyBookingsView', () => {
     expect(joinLinks[0]).toHaveAttribute('href', 'https://meet.tokenlearning.local/booking-confirmed')
     expect(joinLinks[0]).toHaveAttribute('target', '_blank')
     expect(joinLinks[0]).toHaveAttribute('rel', 'noreferrer')
+    expect(screen.getByText('The first person to join must sign in to Jitsi (Google, GitHub or Facebook).')).toBeInTheDocument()
   })
 
   it('allows the educator to confirm a pending booking', async () => {
@@ -143,14 +144,44 @@ describe('MyBookingsView', () => {
     expect(rateBooking).toHaveBeenCalledWith(pupil, 'booking-2', { score: 4, comment: 'Good lesson' })
   })
 
-  it('allows cancelling a pending or confirmed booking', async () => {
+  it('allows cancelling a pending booking without claiming tokens were refunded', async () => {
     const cancelled: Booking = { ...booking, status: 'CANCELLED' }
     vi.mocked(cancelBooking).mockResolvedValue(cancelled)
     const { onUpsertBooking } = renderView([booking])
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Booking' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/held tokens refunded/i)
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Booking cancelled. No tokens were held.')
+    expect(status).not.toHaveTextContent(/held tokens refunded/i)
     expect(cancelBooking).toHaveBeenCalledWith(pupil, booking.id)
     expect(onUpsertBooking).toHaveBeenCalledWith(cancelled)
+  })
+
+  it('shows refund message when cancelling a confirmed booking', async () => {
+    const confirmed: Booking = { ...booking, status: 'CONFIRMED' }
+    const cancelled: Booking = { ...booking, status: 'CANCELLED' }
+    vi.mocked(cancelBooking).mockResolvedValue(cancelled)
+    renderView([confirmed])
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Booking' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/held tokens refunded/i)
+  })
+
+  it('reloads bookings and refreshes balance when Refresh is clicked', async () => {
+    vi.mocked(listBookings).mockResolvedValue([booking])
+    const onBalanceChange = vi.fn()
+    render(
+      <MyBookingsView
+        session={pupil}
+        bookings={[booking]}
+        onSetBookings={vi.fn()}
+        onUpsertBooking={vi.fn()}
+        onBalanceChange={onBalanceChange}
+        onUnauthorized={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(2))
+    expect(onBalanceChange).toHaveBeenCalledTimes(1)
   })
 
   it('calls onUnauthorized on 401 and displays API error detail on other errors', async () => {

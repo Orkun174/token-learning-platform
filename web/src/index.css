@@ -64,6 +64,9 @@ button, input, select, textarea { font: inherit; }
 .signout-btn { color: var(--danger-text); border-color: var(--danger-border); }
 .signout-btn:hover { background: var(--danger-bg); }
 .user-pill { font-size: 0.8rem; background: var(--brand-stone); color: var(--brand-navy); padding: 0.35rem 0.7rem; border-radius: var(--radius-pill); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.balance-pill { font-size: 0.8rem; background: var(--brand-orange-soft); color: var(--brand-orange); border: 1px solid var(--brand-orange); padding: 0.35rem 0.7rem; border-radius: var(--radius-pill); font-weight: 700; cursor: pointer; }
+.balance-pill:hover { background: var(--brand-orange); color: #FFFFFF; }
+.meeting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; }
 .app-main { max-width: 64rem; width: 100%; margin: var(--space-5) auto; padding: 0 var(--space-4); }
 .card, .signin-card, .workspace-panel, .panel { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-sm); min-width: 0; overflow-wrap: anywhere; }
 .signin-card { max-width: 31rem; margin: var(--space-4) auto; box-shadow: var(--shadow-md); }
@@ -106,6 +109,7 @@ button, input, select, textarea { font: inherit; }
 .slot-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0.55rem 0.8rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-surface); }
 .availability-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
 .ledger-item { min-width: 0; overflow-wrap: anywhere; }
+.ledger-meta { display: flex; flex-direction: column; gap: 0.15rem; }
 .amount-credit { color: var(--success-text); font-weight: 700; }
 .amount-debit { color: var(--danger-text); font-weight: 700; }
 @media (max-width: 640px) { .topbar { padding: var(--space-3) var(--space-4); } .app-main { margin: var(--space-4) auto; padding: 0 var(--space-3); } .card, .signin-card, .workspace-panel, .panel { padding: var(--space-4); } .topnav { width: 100%; } .nav-btn, .tab-btn { font-size: 0.84rem; padding: 0.45rem 0.75rem; } }

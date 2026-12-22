@@ -56,7 +56,7 @@ export function WalletView({ session, onUnauthorized }: WalletViewProps) {
         <ul className="ledger-list">
           {entries.map((entry) => (
             <li key={entry.id} className="ledger-item">
-              <div><strong>{ENTRY_LABELS[entry.type]}</strong><span className="muted">{entry.bookingId ? `Booking ${entry.bookingId}` : "Account ledger"} · {new Date(entry.createdAt).toLocaleString()}</span></div>
+              <div className="ledger-meta"><strong>{ENTRY_LABELS[entry.type]}</strong><span className="muted">{entry.bookingId ? `Booking ${entry.bookingId}` : "Account ledger"} · {new Date(entry.createdAt).toLocaleString()}</span></div>
               <span className={entry.amount >= 0 ? "amount-credit" : "amount-debit"}>{entry.amount >= 0 ? `+${entry.amount}` : entry.amount} tokens</span>
             </li>
           ))}

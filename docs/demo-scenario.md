@@ -40,7 +40,7 @@ AVAILABILITY_TIME_ZONE=Europe/Istanbul
 | 5 | Educator | Adds an availability that ends before it starts (20:00 to 18:00) and saves | Rejected with 400 INVALID_AVAILABILITY_RANGE, nothing is saved | US-02 |
 | 6 | Educator | Asks for a suggested price for subject "Python", level BEGINNER | With no listings yet: suggested price 10, allowed range 5 to 15 | US-06 |
 | 7 | Educator | Tries to publish the lesson at 20 tokens | The form does not accept a price outside the range (the API would answer 400 PRICE_OUT_OF_RANGE) | US-07 |
-| 8 | Educator | Publishes the lesson at 10 tokens | Listing is created with the suggested price and the indicator AROUND_AVERAGE | US-07 |
+| 8 | Educator | Sets Duration (minutes) to 15 (the form starts at 60) and publishes the lesson at 10 tokens | Listing is created with the suggested price and the indicator AROUND_AVERAGE | US-07 |
 | 9 | Pupil | Selects Demo Pupil in a private window | Welcome grant of 10 tokens, balance 10 | US-01, US-03 |
 | 10 | Pupil | Searches "Python" with a maximum price of 15 | The educator's lesson appears with the indicator AROUND_AVERAGE | US-08 |
 | 11 | Pupil | Searches "Python" with a maximum price of 5 | Empty list, no error | US-08 |
@@ -59,7 +59,11 @@ AVAILABILITY_TIME_ZONE=Europe/Istanbul
 
 - **The first booking (steps 13 to 17) needs no waiting.** A dispute can be opened as soon as the lesson starts, so it takes about 2 to 3 minutes. After the refund the pupil has 10 tokens again and the slot of the educator is free, which is why the second booking in step 18 works. Two active bookings of one educator cannot overlap, and one booking holds all 10 tokens.
 - **The second booking (steps 18 to 21)** needs about 20 minutes to complete. Show the restart while it runs and finish with its completion and the ratings.
-- The whole demo takes about **25 to 30 minutes**. If there is less time, prepare a booking about 25 minutes before the demo so that it has completed, and show steps 20 and 21 on it.
+- The whole demo takes about **25 to 30 minutes**. If there is less time, use a prepared booking:
+  - Run `docker compose down -v` before the preparation, not during the demo.
+  - About 25 minutes before the demo, in the demo mode, publish a 15-minute lesson as Demo Educator, book it with a second pupil and confirm it. For the second pupil, type `demo-pupil-2` in the token box and select **Continue with GitHub**. This keeps the 10 tokens of Demo Pupil.
+  - Switch back with `docker compose up -d` for step 2.
+  - In the demo, skip step 1 and show steps 20 and 21 on the prepared booking (the second pupil rates). In step 3 the educator's balance is 20 instead of 10.
 - Rehearse it twice from a clean start (issue #228) and check the timing there, including the switch to the demo mode in step 2.
 
 ## Who presents what
@@ -84,7 +88,7 @@ A proposal, to be agreed by the team in #228.
 
 - **GitHub sign-in fails:** skip it, switch to the demo mode directly and say that the real sign-in needs an OAuth application registered at the provider.
 - **Docker does not start:** use the second computer. As a last resort run the API and the web application without Docker (`npm run start:dev` in `backend` and `npm run dev` in `web`); the data is then kept in memory only.
-- **The lesson takes too long to complete:** prepare one booking about 25 minutes before the demo, so a completed lesson is already there for steps 20 and 21.
+- **The lesson takes too long to complete:** prepare a booking as described in "Order and timing", so a completed lesson is already there for steps 20 and 21.
 - **The video service is not reachable:** the booking and the tokens are not affected (BR-11); show the generated link only.
 
 ## Notes for the demo

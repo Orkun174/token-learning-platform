@@ -1,6 +1,7 @@
 import { BrandLogo } from "./components/BrandLogo"
 import { useCallback, useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
+import { getWalletBalance } from "./api/wallet"
 import { ApiStatus } from "./components/ApiStatus"
 import { CreateLessonView } from "./components/CreateLessonView"
 import { GitHubCallbackView } from "./components/GitHubCallbackView"
@@ -9,7 +10,7 @@ import { LessonSearchView } from "./components/LessonSearchView"
 import { MyBookingsView } from "./components/MyBookingsView"
 import { SignInView } from "./components/SignInView"
 import { WalletView } from "./components/WalletView"
-import type { AppRoute, AuthSession, Booking, LessonListing } from "./types/api"
+import type { AppRoute, AuthSession, Booking, LessonListing, WalletBalance } from "./types/api"
 import { AdminDisputesView } from "./components/AdminDisputesView"
 import { ProfileView } from "./components/ProfileView"
 
@@ -33,6 +34,8 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession())
   const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(loadStoredSession()))
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
+  const [bookingNotice, setBookingNotice] = useState<string | null>(null)
+  const [walletBalance, setWalletBalance] = useState<WalletBalance | null>(null)
   const [selectedLesson, setSelectedLesson] = useState<LessonListing | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
 const [isGitHubCallback, setIsGitHubCallback] = useState(
@@ -62,9 +65,35 @@ useEffect(() => {
     navigate("/lessons")
   }, [navigate])
 
+  const refreshBalance = useCallback(() => {
+    if (!session) return
+    void getWalletBalance(session)
+      .then((bal) => setWalletBalance(bal))
+      .catch(() => {
+        // Ignore when balance cannot be fetched yet.
+      })
+  }, [session])
+
+  useEffect(() => {
+    if (!session) return
+    let active = true
+    void getWalletBalance(session)
+      .then((bal) => {
+        if (active) setWalletBalance(bal)
+      })
+      .catch(() => {
+        // Ignore when balance cannot be fetched yet.
+      })
+    return () => {
+      active = false
+    }
+  }, [session, route])
+
   const handleSignOut = useCallback(() => {
     clearStoredSession()
     setSession(null)
+    setWalletBalance(null)
+    setBookingNotice(null)
     setSelectedLesson(null)
     setBookings([])
     setShowWelcomeBanner(false)
@@ -103,6 +132,16 @@ useEffect(() => {
                 Admin
               </button>
             ) : null}
+            {walletBalance ? (
+              <button
+                type="button"
+                className="balance-pill"
+                data-testid="topbar-balance"
+                onClick={() => navigate("/wallet")}
+              >
+                {walletBalance.tokenBalance} tokens
+              </button>
+            ) : null}
             <span className="user-pill">{session.userId}</span>
             <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>Sign Out</button>
           </nav>
@@ -126,8 +165,24 @@ useEffect(() => {
                 <button type="button" className="dismiss-btn" onClick={() => setShowWelcomeBanner(false)}>Dismiss</button>
               </div>
             ) : null}
+            {bookingNotice ? (
+              <div className="welcome-toast" role="status">
+                <span>{bookingNotice}</span>
+                <button type="button" className="dismiss-btn" onClick={() => setBookingNotice(null)}>Dismiss</button>
+              </div>
+            ) : null}
             {route === "/lessons" && selectedLesson ? (
-              <LessonDetailView session={session} lesson={selectedLesson} onBack={() => setSelectedLesson(null)} onBooked={(booking) => { upsertBooking(booking); navigate("/bookings") }} onUnauthorized={handleSignOut} />
+              <LessonDetailView
+                session={session}
+                lesson={selectedLesson}
+                onBack={() => setSelectedLesson(null)}
+                onBooked={(booking) => {
+                  upsertBooking(booking)
+                  setBookingNotice("Request sent. Tokens are held only after the educator confirms.")
+                  navigate("/bookings")
+                }}
+                onUnauthorized={handleSignOut}
+              />
             ) : null}
             {route === "/lessons" && !selectedLesson ? (
               <LessonSearchView session={session} onSelectLesson={setSelectedLesson} onCreateNew={() => navigate("/lessons/new")} onUnauthorized={handleSignOut} />
@@ -136,7 +191,7 @@ useEffect(() => {
               <CreateLessonView session={session} onCreated={() => navigate("/lessons")} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/bookings" ? (
-              <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onUnauthorized={handleSignOut} />
+              <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onBalanceChange={refreshBalance} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
             {route === "/profile" ? <ProfileView session={session} onUnauthorized={handleSignOut} /> : null}

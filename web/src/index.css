@@ -64,6 +64,9 @@ button, input, select, textarea { font: inherit; }
 .signout-btn { color: var(--danger-text); border-color: var(--danger-border); }
 .signout-btn:hover { background: var(--danger-bg); }
 .user-pill { font-size: 0.8rem; background: var(--brand-stone); color: var(--brand-navy); padding: 0.35rem 0.7rem; border-radius: var(--radius-pill); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.balance-pill { font-size: 0.8rem; background: var(--brand-orange-soft); color: var(--brand-orange); border: 1px solid var(--brand-orange); padding: 0.35rem 0.7rem; border-radius: var(--radius-pill); font-weight: 700; cursor: pointer; }
+.balance-pill:hover { background: var(--brand-orange); color: #FFFFFF; }
+.meeting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; }
 .app-main { max-width: 64rem; width: 100%; margin: var(--space-5) auto; padding: 0 var(--space-4); }
 .card, .signin-card, .workspace-panel, .panel { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-sm); min-width: 0; overflow-wrap: anywhere; }
 .signin-card { max-width: 31rem; margin: var(--space-4) auto; box-shadow: var(--shadow-md); }

@@ -87,6 +87,8 @@ describe("Token Learning Platform Web MVP", () => {
     fireEvent.change(screen.getByLabelText("Preferred Start Time"), { target: { value: "2026-12-10T10:00" } })
     fireEvent.click(screen.getByRole("button", { name: "Request Booking" }))
     expect(await screen.findByText(/bkg-9901/i)).toBeInTheDocument()
+    expect(screen.getByText("Request sent. Tokens are held only after the educator confirms.")).toBeInTheDocument()
+    expect(screen.getByTestId("topbar-balance")).toHaveTextContent("40 tokens")
     fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
     expect(await screen.findByText("CANCELLED")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Wallet" }))

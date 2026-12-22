@@ -165,12 +165,23 @@ describe('MyBookingsView', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/held tokens refunded/i)
   })
 
-  it('reloads bookings when Refresh is clicked', async () => {
+  it('reloads bookings and refreshes balance when Refresh is clicked', async () => {
     vi.mocked(listBookings).mockResolvedValue([booking])
-    renderView([booking])
+    const onBalanceChange = vi.fn()
+    render(
+      <MyBookingsView
+        session={pupil}
+        bookings={[booking]}
+        onSetBookings={vi.fn()}
+        onUpsertBooking={vi.fn()}
+        onBalanceChange={onBalanceChange}
+        onUnauthorized={vi.fn()}
+      />,
+    )
     await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(1))
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(listBookings).toHaveBeenCalledTimes(2))
+    expect(onBalanceChange).toHaveBeenCalledTimes(1)
   })
 
   it('calls onUnauthorized on 401 and displays API error detail on other errors', async () => {

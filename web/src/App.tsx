@@ -55,6 +55,7 @@ useEffect(() => {
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     setSelectedLesson(null)
+    setBookingNotice(null)
     setRoute(nextRoute)
     if (window.location.pathname !== nextRoute) window.history.pushState({}, "", nextRoute)
   }, [])
@@ -105,6 +106,11 @@ useEffect(() => {
       active = false
     }
   }, [session])
+
+  const handleBookingActivity = useCallback(() => {
+    setBookingNotice(null)
+    refreshBalance()
+  }, [refreshBalance])
 
   const handleSignOut = useCallback(() => {
     clearStoredSession()
@@ -196,8 +202,8 @@ useEffect(() => {
                 onBack={() => setSelectedLesson(null)}
                 onBooked={(booking) => {
                   upsertBooking(booking)
-                  setBookingNotice("Request sent. Tokens are held only after the educator confirms.")
                   navigate("/bookings")
+                  setBookingNotice("Request sent. Tokens are held only after the educator confirms.")
                 }}
                 onUnauthorized={handleSignOut}
               />
@@ -209,7 +215,7 @@ useEffect(() => {
               <CreateLessonView session={session} onCreated={() => navigate("/lessons")} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/bookings" ? (
-              <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onBalanceChange={refreshBalance} onUnauthorized={handleSignOut} />
+              <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onBalanceChange={handleBookingActivity} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
             {route === "/profile" ? <ProfileView session={session} onUnauthorized={handleSignOut} onProfileUpdated={(profile) => setDisplayName(profile.displayName?.trim() ?? "")} /> : null}

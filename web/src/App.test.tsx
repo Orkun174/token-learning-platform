@@ -91,6 +91,7 @@ describe("Token Learning Platform Web MVP", () => {
     expect(screen.getByTestId("topbar-balance")).toHaveTextContent("40 tokens")
     fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
     expect(await screen.findByText("CANCELLED")).toBeInTheDocument()
+    expect(screen.queryByText("Request sent. Tokens are held only after the educator confirms.")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Wallet" }))
     expect(await screen.findByTestId("available-balance")).toHaveTextContent("40 tokens")
     expect(await screen.findByTestId("held-tokens")).toHaveTextContent("10 tokens")

@@ -108,7 +108,17 @@ export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooki
           <p className="eyebrow">Escrow Lifecycle</p>
           <h2 id="bookings-heading">My Bookings</h2>
         </div>
-        <button type="button" className="btn-secondary" onClick={() => void loadBookings()} disabled={loading}>Refresh</button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            onBalanceChange?.()
+            void loadBookings()
+          }}
+          disabled={loading}
+        >
+          Refresh
+        </button>
       </div>
       <div className="tab-row" role="tablist">
         {STATUS_TABS.map((tab) => (

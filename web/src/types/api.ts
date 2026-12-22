@@ -57,7 +57,7 @@ export interface ProblemDetail { title: string; status: number; code?: string; d
 export interface WalletBalance { userId: string; tokenBalance: number; heldTokens: number }
 export interface LedgerEntry { id: string; type: LedgerEntryType; amount: number; bookingId?: string | null; createdAt: string }
 export interface NewLessonListing { subject: string; level: LessonLevel; durationMinutes: number; price: number; description?: string }
-export interface LessonListing extends NewLessonListing { id: string; educatorId: string; educatorRating?: number; suggestedPrice: number; priceIndicator: PriceIndicator }
+export interface LessonListing extends NewLessonListing { id: string; educatorId: string; educatorName?: string; educatorRating?: number; suggestedPrice: number; priceIndicator: PriceIndicator }
 export interface PriceSuggestion { subject: string; level: LessonLevel; suggestedPrice: number; minPrice: number; maxPrice: number }
 export interface NewBooking { lessonId: string; startsAt: string }
 export interface Booking { id: string; lessonId: string; pupilId: string; educatorId: string; startsAt: string; endsAt: string; tokenCost: number; status: BookingStatus; meetingLink?: string | null; disputeDeadline?: string | null }

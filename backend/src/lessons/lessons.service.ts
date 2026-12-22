@@ -54,6 +54,7 @@ export type NewLessonListing = Omit<
 >;
 
 export type LessonListing = Omit<LessonRecord, 'active'> & {
+  educatorName?: string;
   educatorRating?: number;
   suggestedPrice: number;
   priceIndicator: PriceIndicator;
@@ -119,6 +120,7 @@ export class LessonsService {
       record,
       suggestedPrice,
       await this.getEducatorRating(record.educatorId),
+      await this.getEducatorName(record.educatorId),
     );
   }
 
@@ -162,6 +164,12 @@ export class LessonsService {
       return rating !== undefined && rating >= minRating;
     });
 
+    // One display-name lookup per educator, not per listing.
+    const names = new Map<string, string | undefined>();
+    for (const educatorId of new Set(matches.map((l) => l.educatorId))) {
+      names.set(educatorId, await this.getEducatorName(educatorId));
+    }
+
     const listings: LessonListing[] = [];
     for (const lesson of matches) {
       const { suggestedPrice } = await this.getPriceSuggestion(
@@ -169,7 +177,12 @@ export class LessonsService {
         lesson.level,
       );
       listings.push(
-        this.toListing(lesson, suggestedPrice, ratings.get(lesson.educatorId)),
+        this.toListing(
+          lesson,
+          suggestedPrice,
+          ratings.get(lesson.educatorId),
+          names.get(lesson.educatorId),
+        ),
       );
     }
     return listings;
@@ -208,14 +221,24 @@ export class LessonsService {
     return summary.ratingAverage;
   }
 
+  private async getEducatorName(
+    educatorId: string,
+  ): Promise<string | undefined> {
+    const user = await this.usersRepo.findById(educatorId);
+    const name = user?.displayName.trim();
+    return name ? name : undefined;
+  }
+
   private toListing(
     record: LessonRecord,
     suggestedPrice: number,
     educatorRating: number | undefined,
+    educatorName: string | undefined,
   ): LessonListing {
     return {
       id: record.id,
       educatorId: record.educatorId,
+      ...(educatorName !== undefined ? { educatorName } : {}),
       subject: record.subject,
       level: record.level,
       durationMinutes: record.durationMinutes,

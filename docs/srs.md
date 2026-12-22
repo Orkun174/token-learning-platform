@@ -243,7 +243,7 @@ Every functional requirement is linked to its user story, the GitHub issue of th
 
 | FR | User story | Story issue | Epic / feature | OpenAPI operation |
 |---|---|---|---|---|
-| FR-01 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
+| FR-01 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`), `GET /auth/github/start` (`startGithubSignIn`), `GET /auth/github/callback` (`finishGithubSignIn`) |
 | FR-02 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
 | FR-03 | US-01 | #110 | E1 / F-01 | `POST /auth/login` (`loginUser`) |
 | FR-04 | US-02 | #126 | E1 / F-02 | `GET /users/me` (`getMyProfile`), `PATCH /users/me` (`updateMyProfile`) |

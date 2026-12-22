@@ -1,6 +1,6 @@
 # Individual Contributions
 
-Team 6 – Token-Based Peer-to-Peer Learning Platform (SENG 321, Sprint 1, Sprint 2 and Sprint 3)
+Team 6 – Token-Based Peer-to-Peer Learning Platform (SENG 321, Sprint 1, Sprint 2, Sprint 3 and Final Stage)
 
 Each member records their own completed work below, with links to the related GitHub records. Every member works under an individual GitHub account, so each entry can be checked against the repository history.
 
@@ -338,3 +338,25 @@ Each member adds their own Sprint 3 entry below through their own pull request, 
 - Date-range filtering requires correction and final verification (TC-18).
 - Database transaction rollback requires PostgreSQL persistence (TC-31).
 - Final acceptance verification remains pending.
+
+---
+
+## Final Stage Contributions
+
+Each member adds their own Final Stage entry below through their own pull request, with links to the issues and pull requests of their deliverables ([#234](https://github.com/Orkun174/token-learning-platform/issues/234)).
+
+### Yusuf Enes Perçi (Final Stage)
+
+- **Role:** Scrum Master (and Web UI / UX Lead)
+- **Deliverables & issues owned:** Web application redesign ([#237](https://github.com/Orkun174/token-learning-platform/issues/237)), OAuth sign-in UI ([#218](https://github.com/Orkun174/token-learning-platform/issues/218)), meeting records, retrospective and RACI ([#233](https://github.com/Orkun174/token-learning-platform/issues/233)), booking messages API (US-20, [#129](https://github.com/Orkun174/token-learning-platform/issues/129)), and presentation/rehearsal co-owner ([#228](https://github.com/Orkun174/token-learning-platform/issues/228)).
+- **Pull requests:** [#242](https://github.com/Orkun174/token-learning-platform/pull/242), [#246](https://github.com/Orkun174/token-learning-platform/pull/246), [#248](https://github.com/Orkun174/token-learning-platform/pull/248), [#256](https://github.com/Orkun174/token-learning-platform/pull/256), [#259](https://github.com/Orkun174/token-learning-platform/pull/259), [#263](https://github.com/Orkun174/token-learning-platform/pull/263), [#264](https://github.com/Orkun174/token-learning-platform/pull/264), [#281](https://github.com/Orkun174/token-learning-platform/pull/281), [#284](https://github.com/Orkun174/token-learning-platform/pull/284), [#285](https://github.com/Orkun174/token-learning-platform/pull/285), [#289](https://github.com/Orkun174/token-learning-platform/pull/289), [#290](https://github.com/Orkun174/token-learning-platform/pull/290)
+- **Commits:** [commits by YusufEnes25](https://github.com/Orkun174/token-learning-platform/commits/develop?author=YusufEnes25)
+
+**Completed work:**
+
+- Implemented the `paresedu` shared design system (`web/src/index.css`, logo, color palette, typography, leaf-shaped navigation) and redesigned all core web screens directly in Vite + React ([PR #248](https://github.com/Orkun174/token-learning-platform/pull/248), [PR #263](https://github.com/Orkun174/token-learning-platform/pull/263)).
+- Implemented the user profile screen (`GET`/`PATCH /api/users/me` with skills, interests and weekly availability, US-02) and the administrator dispute resolution screen (`GET /api/admin/disputes` and `POST /api/admin/disputes/{disputeId}/resolution`, US-14) with unit tests ([PR #281](https://github.com/Orkun174/token-learning-platform/pull/281)).
+- Added automatic booking listing in `MyBookingsView` (`GET /api/bookings`, [PR #242](https://github.com/Orkun174/token-learning-platform/pull/242)) and separated load vs. save/resolution errors with loading, empty, error/retry states, keyboard accessibility (`aria-current`, skip link) and responsive mobile layouts verified across 320px–1280px widths ([PR #290](https://github.com/Orkun174/token-learning-platform/pull/290)).
+- Wired the real GitHub OAuth redirect (`/api/auth/github/start`) and `/auth/callback` page, added one-click demo accounts (`Demo Pupil`, `Demo Educator`, `Demo Admin`) for stub mode, and hid the Google button and manual token input outside stub mode ([PR #246](https://github.com/Orkun174/token-learning-platform/pull/246), [PR #285](https://github.com/Orkun174/token-learning-platform/pull/285), [PR #289](https://github.com/Orkun174/token-learning-platform/pull/289)).
+- Implemented backend booking messages endpoints (`GET`/`POST /api/bookings/{bookingId}/messages`) with participant authorization guard (US-20, [#129](https://github.com/Orkun174/token-learning-platform/issues/129), [PR #256](https://github.com/Orkun174/token-learning-platform/pull/256)) and switched CI Docker base images to AWS Public ECR to avoid Docker Hub rate limits ([PR #264](https://github.com/Orkun174/token-learning-platform/pull/264)).
+- Maintained Final Stage planning, stand-up records, retrospective template and RACI matrix alignment ([docs/meetings/final-planning.md](docs/meetings/final-planning.md), [docs/meetings/final-standups.md](docs/meetings/final-standups.md), [docs/meetings/final-retrospective.md](docs/meetings/final-retrospective.md), [docs/team-roles-raci.docx](docs/team-roles-raci.docx), [PR #259](https://github.com/Orkun174/token-learning-platform/pull/259), [PR #284](https://github.com/Orkun174/token-learning-platform/pull/284)).

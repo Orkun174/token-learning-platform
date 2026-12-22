@@ -166,4 +166,28 @@ describe("Token Learning Platform Web MVP", () => {
     expect(window.location.pathname).toBe("/sign-in")
     expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeInTheDocument()
   })
+
+  it("shows user display name in the topbar menu and updates it after saving profile", async () => {
+    window.localStorage.setItem("tlp.auth.session", JSON.stringify({ accessToken: "jwt-u1", userId: "usr-101", role: "USER" }))
+    window.history.pushState({}, "", "/profile")
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? "GET").toUpperCase()
+      if (url === "/api/health") return jsonRes({ status: "ok" })
+      if (url === "/api/users/me" && method === "GET") {
+        return jsonRes({ userId: "usr-101", displayName: "Yusuf Enes", bio: "", skills: [], interests: [], availability: [], role: "USER" })
+      }
+      if (url === "/api/users/me" && method === "PATCH") {
+        return jsonRes({ userId: "usr-101", displayName: "Yusuf E.", bio: "", skills: [], interests: [], availability: [], role: "USER" })
+      }
+      return Promise.reject(new Error(url))
+    }))
+
+    render(<App />)
+
+    expect(await screen.findByText("Yusuf Enes")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Yusuf E." } })
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }))
+    expect(await screen.findByText("Yusuf E.")).toBeInTheDocument()
+  })
 })

@@ -6,6 +6,7 @@ import type { AuthSession, AvailabilitySlot, DayOfWeek, ProfileUpdateRequest, Us
 interface ProfileViewProps {
   session: AuthSession
   onUnauthorized: () => void
+  onProfileUpdated?: (profile: UserProfile) => void
 }
 
 const DAYS: ReadonlyArray<DayOfWeek> = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
@@ -41,7 +42,7 @@ function formatApiError(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback
 }
 
-export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
+export function ProfileView({ session, onUnauthorized, onProfileUpdated }: ProfileViewProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [displayName, setDisplayName] = useState("")
   const [bio, setBio] = useState("")
@@ -58,9 +59,11 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
 
   const onUnauthorizedRef = useRef(onUnauthorized)
+  const onProfileUpdatedRef = useRef(onProfileUpdated)
   useEffect(() => {
     onUnauthorizedRef.current = onUnauthorized
-  }, [onUnauthorized])
+    onProfileUpdatedRef.current = onProfileUpdated
+  }, [onUnauthorized, onProfileUpdated])
 
   const loadProfile = useCallback(async () => {
     setLoading(true)
@@ -74,6 +77,7 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
       setSkillsText((data.skills ?? []).join(", "))
       setInterestsText((data.interests ?? []).join(", "))
       setAvailability(data.availability ?? [])
+      onProfileUpdatedRef.current?.(data)
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorizedRef.current()
       setLoadError(formatApiError(err, "Could not load profile."))
@@ -136,6 +140,7 @@ export function ProfileView({ session, onUnauthorized }: ProfileViewProps) {
       setSkillsText((updated.skills ?? []).join(", "))
       setInterestsText((updated.interests ?? []).join(", "))
       setAvailability(updated.availability ?? [])
+      onProfileUpdatedRef.current?.(updated)
       setSavedNotice("Profile updated.")
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onUnauthorized()

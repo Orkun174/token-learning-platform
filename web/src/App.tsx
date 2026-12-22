@@ -1,6 +1,7 @@
 import { BrandLogo } from "./components/BrandLogo"
 import { useCallback, useEffect, useState } from "react"
 import { clearStoredSession, loadStoredSession, saveStoredSession } from "./api/auth"
+import { getMyProfile } from "./api/users"
 import { getWalletBalance } from "./api/wallet"
 import { ApiStatus } from "./components/ApiStatus"
 import { CreateLessonView } from "./components/CreateLessonView"
@@ -32,6 +33,7 @@ function resolveInitialRoute(session: AuthSession | null): AppRoute {
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession())
+  const [displayName, setDisplayName] = useState("")
   const [route, setRoute] = useState<AppRoute>(() => resolveInitialRoute(loadStoredSession()))
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
   const [bookingNotice, setBookingNotice] = useState<string | null>(null)
@@ -89,9 +91,25 @@ useEffect(() => {
     }
   }, [session, route])
 
+  useEffect(() => {
+    if (!session) return
+    let active = true
+    void getMyProfile(session)
+      .then((profile) => {
+        if (active) setDisplayName(profile.displayName?.trim() ?? "")
+      })
+      .catch(() => {
+        // Keep userId fallback when profile lookup is unavailable.
+      })
+    return () => {
+      active = false
+    }
+  }, [session])
+
   const handleSignOut = useCallback(() => {
     clearStoredSession()
     setSession(null)
+    setDisplayName("")
     setWalletBalance(null)
     setBookingNotice(null)
     setSelectedLesson(null)
@@ -142,7 +160,7 @@ useEffect(() => {
                 {walletBalance.tokenBalance} tokens
               </button>
             ) : null}
-            <span className="user-pill">{session.userId}</span>
+            <span className="user-pill">{displayName || session.userId}</span>
             <button type="button" className="nav-btn signout-btn" onClick={handleSignOut}>Sign Out</button>
           </nav>
         ) : null}
@@ -194,7 +212,7 @@ useEffect(() => {
               <MyBookingsView session={session} bookings={bookings} onSetBookings={setBookings} onUpsertBooking={upsertBooking} onBalanceChange={refreshBalance} onUnauthorized={handleSignOut} />
             ) : null}
             {route === "/wallet" ? <WalletView session={session} onUnauthorized={handleSignOut} /> : null}
-            {route === "/profile" ? <ProfileView session={session} onUnauthorized={handleSignOut} /> : null}
+            {route === "/profile" ? <ProfileView session={session} onUnauthorized={handleSignOut} onProfileUpdated={(profile) => setDisplayName(profile.displayName?.trim() ?? "")} /> : null}
 {route === "/admin" ? <AdminDisputesView session={session} onUnauthorized={handleSignOut} /> : null}
           </>
         )}

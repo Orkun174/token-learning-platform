@@ -1,6 +1,7 @@
 import { ProblemException } from '../common/problem.exception';
 import { RatingsSummaryService } from '../ratings/ratings-summary.service';
 import { InMemoryRatingsRepository } from '../ratings/ratings.repository';
+import { InMemoryUsersRepository } from '../users/users.repository';
 import { LessonsController } from './lessons.controller';
 import { LessonsService } from './lessons.service';
 
@@ -141,6 +142,43 @@ describe('LessonsController search (US-08)', () => {
     const all = await ratedController.searchLessons();
     expect(
       all.find((l) => l.educatorId === 'edu-unrated')?.educatorRating,
+    ).toBeUndefined();
+  });
+
+  it('includes educatorName when the educator has a displayName and omits it when empty', async () => {
+    const usersRepo = new InMemoryUsersRepository();
+    const { user: named } = await usersRepo.createIfAbsent({
+      provider: 'github',
+      subject: 'named-edu',
+    });
+    await usersRepo.updateProfile(named.id, { displayName: 'Ayşe Kaya' });
+    const { user: unnamed } = await usersRepo.createIfAbsent({
+      provider: 'github',
+      subject: 'unnamed-edu',
+    });
+
+    const namedService = new LessonsService(undefined, undefined, usersRepo);
+    const created = await namedService.createListing(named.id, {
+      subject: 'Physics',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 10,
+    });
+    expect(created.educatorName).toBe('Ayşe Kaya');
+
+    await namedService.createListing(unnamed.id, {
+      subject: 'Physics',
+      level: 'BEGINNER',
+      durationMinutes: 60,
+      price: 10,
+    });
+
+    const results = await namedService.searchListings({ subject: 'Physics' });
+    expect(results.find((l) => l.educatorId === named.id)?.educatorName).toBe(
+      'Ayşe Kaya',
+    );
+    expect(
+      results.find((l) => l.educatorId === unnamed.id)?.educatorName,
     ).toBeUndefined();
   });
 });

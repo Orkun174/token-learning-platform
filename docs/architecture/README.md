@@ -16,6 +16,7 @@ This folder describes how the platform is built: which parts it has, what each p
 | [sequence-diagrams.md](sequence-diagrams.md) | Sign-in with the welcome grant, booking with escrow hold and release, dispute with administrator resolution | #97 |
 | [deployment.md](deployment.md) | Docker Compose deployment diagram, nodes, configuration and start-up | #98 |
 | [decisions.md](decisions.md) | Architecture decisions (ADR-01 – ADR-11) with options and trade-offs | #98 |
+| [defense.md](defense.md) | The architecture part of the final presentation and likely jury questions with answers | #228 |
 | [openapi.yaml](../../openapi.yaml) | REST API contract that the Web Application and the API Application share | #99 |
 
 The diagrams are written in [Mermaid](https://mermaid.js.org/) inside the Markdown files, so GitHub renders them and they can be reviewed in pull requests like any other text. The same diagrams are exported as PNG images for reading outside GitHub:

@@ -7,32 +7,36 @@
 
 These diagrams show how the components from the [C4 model](c4-model.md) work together in the three most important flows. Requests and responses use the paths and error codes of [openapi.yaml](../../openapi.yaml). `BEGIN` and `COMMIT` mark one PostgreSQL transaction: everything between them succeeds or fails together.
 
-## 1. Sign-in with the welcome grant (US-01, US-03)
+## 1. GitHub sign-in with the welcome grant (US-01, US-03)
 
-On the first sign-in the account, the wallet and the welcome grant are created in one transaction. The `welcome:{userId}` unique key means the grant can never be paid twice, even if the same request arrives twice (FR-06, NFR-08).
+The user signs in on GitHub's own page (OAuth 2.0 authorization code flow). The client secret stays in the API, and the access token of the platform never appears in an address. On the first sign-in the account, the wallet and the welcome grant are created in one transaction. The `welcome:{userId}` unique key means the grant can never be paid twice, even if the same request arrives twice (FR-06, NFR-08).
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
     participant W as Web Application
-    participant O as Google / GitHub OAuth
     participant A as Auth
+    participant G as GitHub
     participant L as Wallet and Ledger
     participant D as Database
 
-    U->>W: Click "Sign in with Google"
-    W->>O: OAuth 2.0 authorization request
-    O-->>W: Provider access token
-    W->>A: POST /auth/login {provider, token}
-    A->>O: Verify the token and read the user identity
-    alt Token is invalid or expired
-        O-->>A: Rejected
-        A-->>W: 401 INVALID_PROVIDER_TOKEN
-        W-->>U: Show "Sign-in failed, try again"
-    else Token is valid
-        O-->>A: Subject ID
-        A->>D: Find user by provider and subject
+    U->>W: Click "Continue with GitHub"
+    W->>A: Browser opens GET /auth/github/start
+    A-->>W: 302 to GitHub with a random state, also kept in an HttpOnly cookie
+    W->>G: Sign-in page of GitHub
+    U->>G: Signs in and allows the application
+    G-->>W: 302 to /auth/callback?code&state
+    W->>A: POST /auth/github/callback {code, state}
+    alt state does not match the cookie
+        A-->>W: 400 INVALID_OAUTH_STATE
+        W-->>U: Show "Start the sign-in again"
+    else state matches
+        A->>G: Exchange the code with the client secret
+        G-->>A: GitHub access token
+        A->>G: GET /user with the token
+        G-->>A: Numeric account ID
+        A->>D: Find user by provider and account ID
         alt First sign-in
             A->>D: BEGIN
             A->>D: Insert user (role USER), ON CONFLICT DO NOTHING
@@ -41,23 +45,25 @@ sequenceDiagram
             L->>D: Insert transaction WELCOME_GRANT, key welcome:{userId}
             L->>D: Entries: platform AVAILABLE -10, user AVAILABLE +10
             A->>D: COMMIT
-            A-->>W: 200 AuthSession {accessToken, userId, role, isNewUser: true}
-        else Returning user
-            A-->>W: 200 AuthSession {accessToken, userId, role, isNewUser: false}
         end
+        opt Account is listed in ADMIN_IDENTITIES
+            A->>D: Set role ADMIN
+        end
+        A-->>W: 200 AuthSession {accessToken, userId, role, isNewUser}
         W->>L: GET /wallet/balance
         L->>D: Sum AVAILABLE and HELD entries
         L-->>W: 200 {tokenBalance, heldTokens}
-        W-->>U: Show the wallet with the balance
+        W-->>U: Show the lessons and the balance
     end
 ```
 
 **Notes:**
 
-- Steps 2 and 3, the redirect to the sign-in page of the provider, are part of #218. Until it is merged, the sign-in screen asks for the provider token.
+- The `state` cookie lives for 10 minutes and works once, so a sign-in cannot be finished in another browser or repeated. No GitHub scope is requested: the platform stores only the account ID.
+- `POST /auth/login` with a provider token still exists. Tests and the demo mode use it with the stub verifier, and it is the way a Google token is checked; a Google sign-in page is not built.
 - If two requests create the same account at once, only one inserts the user and the grant; the other one signs in to the stored account.
 - The access token is a short-lived JWT signed by the API. The web application keeps the session in `localStorage` ([ADR-11](decisions.md#adr-11-sign-in-session-kept-in-localstorage)) and sends the token as `Authorization: Bearer` on every request.
-- No password is stored; the user is identified by the provider and the provider's subject ID (NFR-06).
+- No password is stored; the user is identified by the provider and the provider's account ID (NFR-06).
 
 ## 2. Booking, confirmation with escrow, and completion (US-09, US-10, US-12)
 

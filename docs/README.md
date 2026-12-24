@@ -12,6 +12,18 @@
 - **RACI Matrix:** [team-roles-raci.docx](team-roles-raci.docx)
 - **Backlog & Final Scope:** [product-backlog.md](product-backlog.md)
 - **Final QA report (D2, #209):** [test-report.md](test-report.md), [CI results #282](https://github.com/Orkun174/token-learning-platform/actions/runs/51110718871), [browser E2E tests](../e2e/README.md), [PostgreSQL integration tests](../integration/README.md)
+- **SonarQube and technical debt (D3, #210):** [sonarqube-report.md](sonarqube-report.md)
+- **Milestone and board:** [Final](https://github.com/Orkun174/token-learning-platform/milestone/3), [Final - Token Learning Platform](https://github.com/users/Orkun174/projects/4)
+- **Release:** `v1.0` (planned, [#235](https://github.com/Orkun174/token-learning-platform/issues/235))
+- **Run the product:** the demo mode needs no GitHub OAuth App: `cp .env.example .env && docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build`, then open <https://localhost> (see the [operations runbook](operations.md))
+
+| # | Deliverable | Issue | Owner (GitHub) | Artifact |
+|---|---|---|---|---|
+| D1 | Complete product that starts with one Docker command | #208 | Alperen Vural (alprnvral04), Orkun Aydın Alper (Orkun174) | [backend/](https://github.com/Orkun174/token-learning-platform/tree/develop/backend), [web/](https://github.com/Orkun174/token-learning-platform/tree/develop/web), [docker-compose.yml](https://github.com/Orkun174/token-learning-platform/blob/develop/docker-compose.yml), [operations.md](operations.md) |
+| D2 | Automated integration and end-to-end test report | #209 | Berat Nur Yücesoy (beratycsy) | [test-report.md](test-report.md) |
+| D3 | SonarQube analysis and technical-debt report | #210 | Orkun Aydın Alper (Orkun174) | [sonarqube-report.md](sonarqube-report.md) |
+| D4 | Live demonstration and architectural defense | #211 | Arda Eyce (exaltedo2), Yusuf Enes Perçi (YusufEnes25) | [demo-scenario.md](demo-scenario.md), [architecture/](architecture/README.md) |
+| D5 | Backlog, process records and final release | #212 | Yusuf Enes Perçi (YusufEnes25), Azat Onur Yücesoy (ycesonur), Orkun Aydın Alper (Orkun174) | [product-backlog.md](product-backlog.md), [final-standups.md](meetings/final-standups.md), [final-retrospective.md](meetings/final-retrospective.md), [CONTRIBUTIONS.md](../CONTRIBUTIONS.md) |
 
 ## Sprint 3 – Minimum Viable Product, CI and Unit Tests
 

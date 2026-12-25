@@ -40,6 +40,7 @@ flowchart TB
     api --- uploads
     api -- "HTTPS" --> oauth
     browser -- "HTTPS, lesson video room" --> video
+    browser -- "HTTPS, GitHub sign-in page" --> oauth
 
     classDef svc fill:#438dd5,stroke:#2e6295,color:#ffffff
     classDef stub fill:#85bbf0,stroke:#5d82a8,color:#000000
@@ -95,5 +96,7 @@ All settings come from an `.env` file read by Docker Compose; no source code cha
 2. Run `docker compose up -d` (add `--profile dev` for the email stub).
 3. Compose starts `db` first, then `api` when `db` is healthy, then `worker` and `web` when `api` is healthy.
 4. The `api` container applies the database migrations (`prisma migrate deploy`) before it starts listening, so a fresh database is ready without manual steps.
+
+**Demo mode:** `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build` starts the same services with the stub sign-in and the **Demo Pupil**, **Demo Educator** and **Demo Admin** buttons, for a demo without an OAuth App. Its web ports are published on this computer only ([operations runbook](../operations.md), section 6).
 
 This is the single command required by NFR-20. Backups are taken with `pg_dump` from the `db` container; the `pgdata` and `uploads` volumes keep the data when containers are recreated. The backup, restore and recovery commands are in the [operations runbook](../operations.md).

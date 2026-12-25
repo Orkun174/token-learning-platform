@@ -116,7 +116,7 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ A provider can be changed (for example Jitsi Meet to Zoom) by adding one adapter.
 - ➖ Stubs can hide integration problems; the real adapters must be tested once against the real service before the release.
 
-**In the final version:** the sign-in and video adapters are built. The email adapter is not, because US-16 is outside the final scope; `EMAIL_PROVIDER`, `SMTP_URL` and Mailpit are prepared for it.
+**In the final version:** the sign-in and video adapters are built. The email adapter is not, because US-16 is outside the final scope; `EMAIL_PROVIDER`, `SMTP_URL` and Mailpit are prepared for it. `docker-compose.demo.yml` turns on the sign-in stub for a demo without an OAuth App.
 
 ## ADR-07 OAuth sign-in with short-lived JWT access tokens
 
@@ -132,6 +132,8 @@ Each decision records the context, the options that were considered, the choice,
 - ➕ The role in the token lets the guard reject `/admin/*` requests early (NFR-05).
 - ➖ A JWT cannot be revoked before it expires; the short lifetime limits the risk. The role is read from the token, so a role change takes effect at the next sign-in.
 - ➖ A page reload needs a new sign-in or a refresh flow; a refresh token in an `HttpOnly` cookie can be added later.
+
+**In the final version:** the web application uses the GitHub authorization code flow (#218). The API redirects to GitHub with a random `state` in an `HttpOnly` cookie and exchanges the code with the client secret, which never leaves the server. Google tokens are still verified by `POST /auth/login`, but there is no Google sign-in page. The `ADMIN` role is given at sign-in to the accounts in `ADMIN_IDENTITIES`, so an administrator exists again after the database is reset.
 
 ## ADR-08 React single-page application served by Nginx
 

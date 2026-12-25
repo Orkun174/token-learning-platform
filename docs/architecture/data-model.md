@@ -160,7 +160,7 @@ classDiagram
 
 | Class | Meaning | Important rules |
 |---|---|---|
-| User | One account that can learn and teach. `ADMIN` is given by the platform team | Created on first OAuth sign-in; identified by `provider` + `providerSubject`, no password (NFR-06) |
+| User | One account that can learn and teach. `ADMIN` is given at sign-in to the accounts listed in `ADMIN_IDENTITIES` | Created on first OAuth sign-in; identified by `provider` + `providerSubject`, no password (NFR-06) |
 | AvailabilitySlot | A weekly time range of a user | `endTime` must be later than `startTime` (`INVALID_AVAILABILITY_RANGE`) |
 | Wallet | Token account of a user; one extra `PLATFORM` wallet is the source of new tokens | Balances are never stored; they are computed from ledger entries (BR-03) |
 | LedgerTransaction | One logical token movement, for example "hold 10 tokens for booking bkg-9901" | Its entries add up to zero; `uniqueKey` makes it happen at most once (NFR-08) |

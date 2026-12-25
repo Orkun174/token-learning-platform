@@ -2,7 +2,14 @@
 
 **paresedu** is a peer-to-peer learning platform where students teach and learn from each other. Learners pay with tokens. The platform holds the tokens until the lesson is completed, then releases them to the educator, so both sides are protected. A suggested price is calculated from similar lessons.
 
-This is the SENG 321 Team 6 project. To run it: `cp .env.example .env && docker compose up -d`, then open <https://localhost>. Documentation is in [docs/](docs/README.md).
+This is the SENG 321 Team 6 project. To run it without a GitHub OAuth App, use the demo mode:
+
+```sh
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+Then open <https://localhost>, accept the warning for the self-signed certificate and select **Demo Pupil**, **Demo Educator** or **Demo Admin**. The normal start is `docker compose up -d`. It signs users in with GitHub and needs the OAuth App settings of the [operations runbook](docs/operations.md). Documentation is in [docs/](docs/README.md).
 
 The Turkish section below describes the team's development workflow.
 

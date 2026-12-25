@@ -44,7 +44,7 @@ flowchart TB
 | Pupil | Finds and books lessons, opens disputes, rates educators | Web browser over HTTPS |
 | Educator | Publishes listings, confirms bookings, rates pupils | Web browser over HTTPS |
 | Administrator | Reviews and resolves disputes | Web browser over HTTPS, `ADMIN` role required |
-| Google / GitHub OAuth | Proves the user's identity; the platform stores no passwords | The platform verifies the provider token on sign-in |
+| Google / GitHub OAuth | Proves the user's identity; the platform stores no passwords | The user signs in on GitHub's page; the platform exchanges the code for a token and reads the account ID. Google tokens can be verified, but there is no Google sign-in page |
 | Jitsi Meet | Hosts the video room of a confirmed lesson | Not called by the platform: the API makes a random room link itself, with no account or key, and the two participants open it in the browser (ADR-06) |
 
 **System boundary:** the platform owns users, lessons, bookings, the token ledger, disputes, ratings, messages, and the audit log. It does not own identities (OAuth) or video meetings: it calls the OAuth services and only links to Jitsi Meet rooms.
@@ -76,6 +76,7 @@ flowchart TB
     worker -- "Reads and writes<br/>[SQL, Prisma, TCP 5432]" --> db
     api -- "Verifies provider tokens<br/>[HTTPS]" --> oauth
     user -- "Joins lesson rooms from the link<br/>[HTTPS]" --> video
+    user -- "Signs in on the GitHub page<br/>[HTTPS]" --> oauth
 
     classDef person fill:#08427b,stroke:#052e56,color:#ffffff
     classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
@@ -105,7 +106,7 @@ flowchart TB
     worker["<b>Scheduler Worker</b><br/>[Container]<br/>Lesson completion job"]
 
     subgraph api ["API Application [Container: Node.js, NestJS]"]
-        auth["<b>Auth</b><br/>[Component]<br/>Sign-in, JWT"]
+        auth["<b>Auth</b><br/>[Component]<br/>GitHub sign-in, JWT,<br/>administrator list"]
         users["<b>Users</b><br/>[Component]<br/>Accounts, profile,<br/>weekly availability"]
         guards["<b>Access Guards</b><br/>[Component]<br/>Bearer token and ADMIN role"]
         lessons["<b>Lessons</b><br/>[Component]<br/>Listings, search, price guidance"]
@@ -160,7 +161,7 @@ The operation IDs are the `operationId` values in [openapi.yaml](../../openapi.y
 
 | Component | Folder | Responsibility | Provided interface (API operations) | Uses | Stories |
 |---|---|---|---|---|---|
-| Auth | `auth` | Verifies the Google or GitHub token, creates the account on first sign-in, issues a short-lived JWT | `loginUser` | OAuth verifier or stub, Users, Wallet and Ledger | US-01, US-03 |
+| Auth | `auth` | Runs the GitHub sign-in (redirect, `state` cookie, code exchange with the client secret), verifies provider tokens, creates the account on first sign-in, gives the `ADMIN` role to the accounts in `ADMIN_IDENTITIES` and issues a short-lived JWT | `startGithubSignIn`, `finishGithubSignIn`, `loginUser` | OAuth verifier or stub, Users, Wallet and Ledger | US-01, US-03 |
 | Users | `users` | Stores the accounts and the profile: name, bio, skills, interests and weekly availability; rejects a range that ends before it starts; locks the user row while it replaces the availability | `getMyProfile`, `updateMyProfile` | Ratings (own average) | US-02 |
 | Access Guards | `common/auth` | Checks the Bearer token on every protected request and the `ADMIN` role for `/admin/*` | Internal only | – | NFR-05 |
 | Lessons | `lessons` | Stores listings, computes the suggested price and the ±50% range, searches by subject, level, maximum price, minimum rating and time. The time search keeps educators whose weekly availability overlaps the range, read in `AVAILABILITY_TIME_ZONE` | `searchLessons`, `createLesson`, `getPriceSuggestion` | Users (availability), Ratings (educator average) | US-06, US-07, US-08 |
@@ -188,7 +189,6 @@ These parts are in the Sprint 2 design and in `openapi.yaml`, but not in the cod
 
 | Part | Story | Status | What is prepared |
 |---|---|---|---|
-| Profile screen | US-02 (#237) | In the final scope, not built yet | The API: `getMyProfile` and `updateMyProfile` |
 | Public profile of another user, `getUserProfile` | – | Not built; no story in the final scope needs it | The profile data and the rating summary |
 | Notifications: confirmation and reminder emails | US-16 (#125) | Outside the final scope | `EMAIL_PROVIDER` and `SMTP_URL` settings, the `mailpit` service, `bookings.reminder_sent_at` |
 | Content: free lessons, files and usage counting | US-18 (#127) | Outside the final scope | The `uploads` Docker volume |
@@ -200,7 +200,7 @@ These parts are in the Sprint 2 design and in `openapi.yaml`, but not in the cod
 | Context element | Container | Components |
 |---|---|---|
 | Pupil, Educator, Administrator | Web Application through the Web Server | All components with a provided interface |
-| Google / GitHub OAuth | API Application | Auth |
+| Google / GitHub OAuth | API Application; the user's browser for the GitHub page | Auth |
 | Jitsi Meet | Opened by the users in the browser | Bookings and Escrow makes the room link |
 | – | Scheduler Worker | Bookings and Escrow, Wallet and Ledger |
 | – | Database | Every component through its own tables |

@@ -10,7 +10,7 @@ All commands run from the repository root. On Windows, use Git Bash for the scri
 |---|---|
 | First start (one command, NFR-20) | `cp .env.example .env` then `docker compose up -d` |
 | Start with the email inbox | `docker compose --profile dev up -d` (Mailpit on <http://localhost:8025>) |
-| Start a published release without building | Set `API_IMAGE` and `WEB_IMAGE` in `.env` to the `ghcr.io/...:sprint-3` images, then `docker compose up -d --no-build` |
+| Start a published release without building | Set `API_IMAGE` and `WEB_IMAGE` in `.env` to the `ghcr.io/...:v1.0` images, then `docker compose up -d --no-build` |
 | Stop, keep the data | `docker compose down` |
 | Stop and delete all data | `docker compose down -v` |
 
@@ -90,4 +90,4 @@ The demo mode needs no OAuth App and no internet sign-in. It is for the live dem
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 ```
 
-The sign-in page then shows **Demo Pupil** and **Demo Educator**. Every sign-in token is accepted in this mode, so the web ports are published on this computer only. The data is in the same `pgdata` volume as in the normal start. `docker compose up -d` returns to the normal start, which rejects the demo accounts.
+The sign-in page then shows **Demo Pupil**, **Demo Educator** and **Demo Admin**. Every sign-in token is accepted in this mode, so the web ports are published on this computer only. The data is in the same `pgdata` volume as in the normal start. `docker compose up -d` returns to the normal start, which rejects the demo accounts.

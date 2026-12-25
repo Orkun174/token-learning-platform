@@ -1,21 +1,46 @@
 ﻿# UI/UX Designs & Screen Exports
 
-This directory contains the exported UI screens, user flows, and Figma prototype documentation for the **Token Learning Platform**.
+This directory contains the final web application screenshots, Sprint 2 Figma prototype exports, and user-flow diagrams for **paresedu** (Token Learning Platform).
 
-## Figma Prototype
+## Design Approach (Final vs. Sprint 2 Prototype)
 
-- **Figma Design & Interactive Prototype:** <https://www.figma.com/design/WtbF65PsIM1vaXk9eADdyM/Token-Learning-Platform---Sprint-2-UI>
+- **Sprint 2 Prototype (Figma):** The Figma file below is kept as the **Sprint 2 interactive prototype** and does not change.
+- **Final Web Design (`web/`):** The final UI design was built directly in the Vite + React application (`web/`, issue `#237`) using a shared design system (`web/src/index.css`), consistent loading/empty/error states, keyboard accessibility, and responsive layouts verified across desktop (1280px), tablet (768px), and mobile (375px / 320px) widths without horizontal scrolling (NFR-12).
 
-## Exported Screens & User Story Mapping
+## Final Web Application Screenshots
 
-| # | Screen | Preview | Description | User Stories Served |
-|---|---|---|---|---|
-| 1 | **Sign-In & Welcome Balance** | ![Sign-In](01-sign-in.png) | OAuth sign-in screen supporting Google and GitHub authentication, displaying the one-time `WELCOME_GRANT` token credit on first sign-in. | **US-01** (Sign-in with external provider), **US-03** (Welcome balance) |
-| 2 | **User Profile** | ![Profile](02-profile.png) | Displays and edits user skills, interests, availability ranges, ratings, and free published content. | **US-02** (User profile), **US-18** (Free content publishing) |
-| 3 | **Wallet & Transaction History** | ![Wallet](03-wallet.png) | Shows available `tokenBalance` vs. `heldTokens` in escrow alongside a newest-first ledger of grants, holds, releases, and refunds. | **US-04** (View balance & held tokens), **US-05** (Transaction history) |
-| 4 | **Lesson Search** | ![Lesson Search](04-lesson-search.png) | Searchable lesson catalog with subject, available date/time, and max-price filters plus below/around/above average price indicators. | **US-08** (Search lessons & price indicators) |
-| 5 | **Lesson Detail & Booking** | ![Lesson Detail](05-lesson-detail.png) | Lesson overview, slot selection, and booking request view where `tokenCost` is copied from the listing and validated against balance. | **US-09** (Request lesson slot) |
-| 6 | **Create Lesson (with Price Guidance)** | ![Create Lesson](06-create-lesson.png) | Educator listing creation form displaying suggested, minimum, and maximum token prices (±50% range) by subject and level. | **US-06** (Price guidance), **US-07** (Publish lesson listing) |
-| 7 | **My Bookings** | ![My Bookings](07-my-bookings.png) | Participant booking dashboard supporting confirmation/escrow hold, cancellation/refund, 24h auto-completion status, meeting links, messaging, and 1–5 ratings. | **US-10** (Confirm & hold escrow), **US-11** (Cancel & refund), **US-12** (Lesson completion), **US-15** (Meeting links), **US-17** (Mutual ratings), **US-20** (Booking messages) |
-| 8 | **Dispute Submission** | ![Dispute](08-dispute.png) | Pupil dispute form opened within 24 hours of a missed/incomplete lesson, pausing auto-completion and keeping escrowed tokens held for admin review. | **US-13** (Open dispute) |
-| 9 | **Admin Panel** | ![Admin Panel](09-admin-panel.png) | Administrative workspace for resolving disputes via compensating ledger entries (refund pupil or pay educator) and viewing audit logs/reported content. | **US-14** (Resolve dispute), **US-21** (Audit logs and reports) |
+| # | Screen | Preview | User Stories Served |
+|---|---|---|---|
+| 1 | **Sign-In** | ![Final Sign-In](final/01-sign-in.png) | **US-01** (OAuth sign-in), **US-03** (Welcome balance notice) |
+| 2 | **My Profile & Availability** | ![Final Profile](final/02-profile.png) | **US-02** (Skills, interests, weekly availability) |
+| 3 | **Wallet & Escrow Ledger** | ![Final Wallet](final/03-wallet.png) | **US-04** (Available & held tokens), **US-05** (Transaction history) |
+| 4 | **Lesson Search** | ![Final Lesson Search](final/04-lesson-search.png) | **US-08** (Filters, availability search, price indicators) |
+| 5 | **Lesson Detail & Booking** | ![Final Lesson Detail](final/05-lesson-detail.png) | **US-09** (Fixed listing price, slot request) |
+| 6 | **Create Lesson** | ![Final Create Lesson](final/06-create-lesson.png) | **US-06** (±50% price guidance), **US-07** (Publish listing) |
+| 7 | **My Bookings** | ![Final My Bookings](final/07-my-bookings.png) | **US-10**, **US-11**, **US-12**, **US-15** (Join lesson), **US-17** (Ratings) |
+| 8 | **Open Dispute** | ![Final Dispute Form](final/08-dispute.png) | **US-13** (Dispute submission within 24h window) |
+| 9 | **Admin Disputes** | ![Final Admin Panel](final/09-admin-panel.png) | **US-14** (Dispute queue & resolution controls) |
+
+### Mobile Views (375px Width)
+
+| Screen | Preview |
+|---|---|
+| **Lesson Search (Mobile)** | ![Mobile Lesson Search](final/mobile-lesson-search.png) |
+| **My Profile (Mobile)** | ![Mobile Profile](final/mobile-profile.png) |
+
+## Sprint 2 Figma Prototype (Historical Reference)
+
+- **Figma Design & Interactive Prototype (Sprint 2):** <https://www.figma.com/design/WtbF65PsIM1vaXk9eADdyM/Token-Learning-Platform---Sprint-2-UI>
+- **User Flows & Prototype Notes:** [user-flows.md](user-flows.md), [figma-prototypes.md](figma-prototypes.md)
+
+| # | Screen | Sprint 2 Export | Description |
+|---|---|---|---|
+| 1 | **Sign-In & Welcome Balance** | ![Sign-In](01-sign-in.png) | Sprint 2 OAuth sign-in mockup with `WELCOME_GRANT` notice. |
+| 2 | **User Profile** | ![Profile](02-profile.png) | Sprint 2 profile mockup with skills, interests, and availability. |
+| 3 | **Wallet & Transaction History** | ![Wallet](03-wallet.png) | Sprint 2 wallet balance and ledger mockup. |
+| 4 | **Lesson Search** | ![Lesson Search](04-lesson-search.png) | Sprint 2 searchable catalog mockup with price indicators. |
+| 5 | **Lesson Detail & Booking** | ![Lesson Detail](05-lesson-detail.png) | Sprint 2 lesson detail and booking request mockup. |
+| 6 | **Create Lesson** | ![Create Lesson](06-create-lesson.png) | Sprint 2 educator listing creation mockup with ±50% guidance. |
+| 7 | **My Bookings** | ![My Bookings](07-my-bookings.png) | Sprint 2 participant booking lifecycle dashboard mockup. |
+| 8 | **Dispute Submission** | ![Dispute](08-dispute.png) | Sprint 2 pupil dispute form mockup. |
+| 9 | **Admin Panel** | ![Admin Panel](09-admin-panel.png) | Sprint 2 administrative dispute resolution mockup. |

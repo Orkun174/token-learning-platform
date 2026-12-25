@@ -41,17 +41,22 @@ export function WalletView({ session, onUnauthorized }: WalletViewProps) {
         <div><p className="eyebrow">Token Ledger</p><h2 id="wallet-heading">Wallet &amp; Escrow</h2></div>
         <button type="button" className="btn-secondary" onClick={() => void loadWallet()} disabled={loading}>Refresh</button>
       </div>
-      {error ? <p role="alert" className="error-banner">{error}</p> : null}
+      {error ? (
+        <div role="alert" className="error-banner">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => void loadWallet()} disabled={loading}>Retry</button>
+        </div>
+      ) : null}
       <div className="balance-grid">
         <div className="stat-card"><span className="stat-label">Available Balance</span><strong data-testid="available-balance">{balance ? `${balance.tokenBalance} tokens` : "—"}</strong></div>
         <div className="stat-card"><span className="stat-label">Held in Escrow</span><strong data-testid="held-tokens">{balance ? `${balance.heldTokens} tokens` : "—"}</strong></div>
       </div>
       <h3>Recent Transactions</h3>
-      {loading ? <p className="muted">Loading ledger...</p> : entries.length === 0 ? <p className="muted">No token transactions yet.</p> : (
+      {loading ? <p className="loading-state" role="status">Loading ledger...</p> : entries.length === 0 ? <p className="empty-state">No token transactions yet.</p> : (
         <ul className="ledger-list">
           {entries.map((entry) => (
             <li key={entry.id} className="ledger-item">
-              <div><strong>{ENTRY_LABELS[entry.type]}</strong><span className="muted">{entry.bookingId ? `Booking ${entry.bookingId}` : "Account ledger"} · {new Date(entry.createdAt).toLocaleString()}</span></div>
+              <div className="ledger-meta"><strong>{ENTRY_LABELS[entry.type]}</strong><span className="muted">{entry.bookingId ? `Booking ${entry.bookingId}` : "Account ledger"} · {new Date(entry.createdAt).toLocaleString()}</span></div>
               <span className={entry.amount >= 0 ? "amount-credit" : "amount-debit"}>{entry.amount >= 0 ? `+${entry.amount}` : entry.amount} tokens</span>
             </li>
           ))}

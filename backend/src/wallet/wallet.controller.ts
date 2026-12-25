@@ -11,17 +11,17 @@ export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 
   @Get('balance')
-  getBalance(@CurrentUser() user: AuthenticatedUser): WalletBalance {
+  getBalance(@CurrentUser() user: AuthenticatedUser): Promise<WalletBalance> {
     return this.walletService.getBalance(user.userId);
   }
 
   @Get('transactions')
-  listTransactions(
+  async listTransactions(
     @CurrentUser() user: AuthenticatedUser,
     @Query('limit') rawLimit?: string,
-  ): LedgerEntryDto[] {
+  ): Promise<LedgerEntryDto[]> {
     const limit = this.parseLimit(rawLimit);
-    return this.walletService.listTransactions(user.userId, limit);
+    return await this.walletService.listTransactions(user.userId, limit);
   }
 
   private parseLimit(rawLimit?: string): number {

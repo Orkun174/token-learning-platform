@@ -1,8 +1,25 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { AuthTokenService, UserRole } from '../common/auth/auth-token.service';
 import { ProblemException } from '../common/problem.exception';
+import {
+  InMemoryUnitOfWork,
+  UNIT_OF_WORK,
+  type UnitOfWork,
+} from '../database/unit-of-work';
 import { WalletService } from '../wallet/wallet.service';
+import { ADMIN_IDENTITIES, identityKey } from './admin-identities';
 import { AuthProvider, ProviderVerifier } from './provider-verifier';
+import {
+  InMemoryUsersRepository,
+  USERS_REPOSITORY,
+  type UsersRepository,
+} from '../users/users.repository';
 
 export type { AuthProvider } from './provider-verifier';
 
@@ -19,26 +36,29 @@ export interface AuthSession {
   isNewUser: boolean;
 }
 
-interface UserRecord {
-  id: string;
-  provider: AuthProvider;
-  providerSubject: string;
-  role: UserRole;
-  createdAt: string;
-}
-
 const VALID_PROVIDERS: ReadonlySet<string> = new Set(['google', 'github']);
 
 @Injectable()
 export class AuthService {
-  private readonly usersByIdentity = new Map<string, UserRecord>();
-  private userCounter = 0;
+  private readonly logger = new Logger(AuthService.name);
+  private readonly usersRepo: UsersRepository;
+  private readonly unitOfWork: UnitOfWork;
+  private readonly adminIdentities: ReadonlySet<string>;
 
   constructor(
     private readonly authTokenService: AuthTokenService,
     private readonly walletService: WalletService,
     private readonly providerVerifier: ProviderVerifier,
-  ) {}
+    @Optional() @Inject(USERS_REPOSITORY) usersRepo?: UsersRepository,
+    @Optional() @Inject(UNIT_OF_WORK) unitOfWork?: UnitOfWork,
+    @Optional()
+    @Inject(ADMIN_IDENTITIES)
+    adminIdentities?: ReadonlySet<string>,
+  ) {
+    this.usersRepo = usersRepo ?? new InMemoryUsersRepository();
+    this.unitOfWork = unitOfWork ?? new InMemoryUnitOfWork();
+    this.adminIdentities = adminIdentities ?? new Set();
+  }
 
   /**
    * US-01 (T-01, T-02) and US-03: verify the OAuth provider token with the
@@ -67,24 +87,36 @@ export class AuthService {
       body.token.trim(),
     );
 
-    // The lookup and the insert run without an await in between, so two
-    // parallel first sign-ins of the same account cannot create two users.
-    const identityKey = `${identity.provider}:${identity.subject}`;
-    let user = this.usersByIdentity.get(identityKey);
+    // The user, their wallet and the welcome grant are saved together. A
+    // parallel first sign-in of the same account finds the user created by
+    // the other request, and `welcome:{userId}` stops a second grant (US-03).
+    let user = await this.usersRepo.findByIdentity(identity);
     let isNewUser = false;
 
     if (!user) {
-      this.userCounter += 1;
-      user = {
-        id: `usr-${this.userCounter}`,
-        provider: identity.provider,
-        providerSubject: identity.subject,
-        role: 'USER',
-        createdAt: new Date().toISOString(),
-      };
-      this.usersByIdentity.set(identityKey, user);
-      const grant = this.walletService.grantWelcomeBalance(user.id);
-      isNewUser = grant.granted;
+      const result = await this.unitOfWork.run(async () => {
+        const { user: saved, created } =
+          await this.usersRepo.createIfAbsent(identity);
+        if (!created) {
+          return { saved, granted: false };
+        }
+        const grant = await this.walletService.grantWelcomeBalance(saved.id);
+        return { saved, granted: grant.granted };
+      });
+      user = result.saved;
+      isNewUser = result.granted;
+    }
+
+    // ADMIN_IDENTITIES: a listed account becomes an administrator when it
+    // signs in, also after the database was reset.
+    if (
+      user.role !== 'ADMIN' &&
+      this.adminIdentities.has(identityKey(identity))
+    ) {
+      user = await this.usersRepo.setRole(user.id, 'ADMIN');
+      this.logger.log(
+        `User ${user.id} was given the ADMIN role (ADMIN_IDENTITIES)`,
+      );
     }
 
     const accessToken = this.authTokenService.sign({

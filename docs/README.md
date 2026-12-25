@@ -4,12 +4,34 @@
 - **Repository:** <https://github.com/Orkun174/token-learning-platform>
 - **Individual contributions:** [CONTRIBUTIONS.md](../CONTRIBUTIONS.md)
 
+## Final Stage (Part of #212)
+
+- **Target Date:** December 25, 2026
+- **Tracking Issue:** [#212](https://github.com/Orkun174/token-learning-platform/issues/212)
+- **Meetings & Retrospective:** [final-planning.md](meetings/final-planning.md), [final-standups.md](meetings/final-standups.md), [final-retrospective.md](meetings/final-retrospective.md)
+- **RACI Matrix:** [team-roles-raci.docx](team-roles-raci.docx)
+- **Backlog & Final Scope:** [product-backlog.md](product-backlog.md)
+- **Final acceptance sign-off (#232):** [final-acceptance-sign-off.md](final-acceptance-sign-off.md)
+- **Final QA report (D2, #209):** [test-report.md](test-report.md), [CI results #282](https://github.com/Orkun174/token-learning-platform/actions/runs/51110718871), [browser E2E tests](../e2e/README.md), [PostgreSQL integration tests](../integration/README.md)
+- **SonarQube and technical debt (D3, #210):** [sonarqube-report.md](sonarqube-report.md)
+- **Milestone and board:** [Final](https://github.com/Orkun174/token-learning-platform/milestone/3), [Final - Token Learning Platform](https://github.com/users/Orkun174/projects/4)
+- **Release:** `v1.0` (planned, [#235](https://github.com/Orkun174/token-learning-platform/issues/235))
+- **Run the product:** the demo mode needs no GitHub OAuth App: `cp .env.example .env && docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build`, then open <https://localhost> (see the [operations runbook](operations.md))
+
+| # | Deliverable | Issue | Owner (GitHub) | Artifact |
+|---|---|---|---|---|
+| D1 | Complete product that starts with one Docker command | #208 | Alperen Vural (alprnvral04), Orkun Aydın Alper (Orkun174) | [backend/](https://github.com/Orkun174/token-learning-platform/tree/develop/backend), [web/](https://github.com/Orkun174/token-learning-platform/tree/develop/web), [docker-compose.yml](https://github.com/Orkun174/token-learning-platform/blob/develop/docker-compose.yml), [operations.md](operations.md) |
+| D2 | Automated integration and end-to-end test report | #209 | Berat Nur Yücesoy (beratycsy) | [test-report.md](test-report.md) |
+| D3 | SonarQube analysis and technical-debt report | #210 | Orkun Aydın Alper (Orkun174) | [sonarqube-report.md](sonarqube-report.md) |
+| D4 | Live demonstration and architectural defense | #211 | Arda Eyce (exaltedo2), Yusuf Enes Perçi (YusufEnes25) | [demo-scenario.md](demo-scenario.md), [architecture/](architecture/README.md) |
+| D5 | Backlog, process records and final release | #212 | Yusuf Enes Perçi (YusufEnes25), Azat Onur Yücesoy (ycesonur), Orkun Aydın Alper (Orkun174) | [product-backlog.md](product-backlog.md), [final-standups.md](meetings/final-standups.md), [final-retrospective.md](meetings/final-retrospective.md), [CONTRIBUTIONS.md](../CONTRIBUTIONS.md) |
+
 ## Sprint 3 – Minimum Viable Product, CI and Unit Tests
 
 - **Milestone:** [Sprint 3](https://github.com/Orkun174/token-learning-platform/milestone/2) (due December 14, 2026)
 - **Board:** [Sprint 3 - Token Learning Platform](https://github.com/users/Orkun174/projects/3)
 - **Release:** `sprint-3` (planned, [#163](https://github.com/Orkun174/token-learning-platform/issues/163))
-- **CI pipeline:** [CI workflow runs](https://github.com/Orkun174/token-learning-platform/actions/workflows/ci.yml): lint, build, unit tests with a 50% coverage gate, a Docker Compose smoke test, and a backup, restore and crash-recovery check. The coverage table is in each run's summary; the full reports are in the `coverage-api`, `coverage-web`, `test-results-api` and `test-results-web` artifacts; the **API test report** and **Web test report** with every test case are also in each run's summary.
+- **CI pipeline:** [CI workflow runs](https://github.com/Orkun174/token-learning-platform/actions/workflows/ci.yml): lint, build, unit tests with a 50% coverage gate, a Docker Compose smoke test, the browser end-to-end tests in `e2e/`, the PostgreSQL integration tests in `integration/`, and a backup, restore and crash-recovery check with the bookings and ledger entries they create. The coverage table is in each run's summary; the full reports are in the `coverage-api`, `coverage-web`, `test-results-api`, `test-results-web`, `test-results-browser-e2e` and `test-results-integration` artifacts; the **API test report**, **Web test report**, **Browser E2E test report** and **PostgreSQL integration test report** with every test case are also in each run's summary.
 - **Continuous delivery:** [CD workflow runs](https://github.com/Orkun174/token-learning-platform/actions/workflows/cd.yml) publish the `api` and `web` images to GitHub Container Registry on `main` and on `sprint-*` tags.
 - **Static analysis:** [SonarQube workflow runs](https://github.com/Orkun174/token-learning-platform/actions/workflows/sonarqube.yml): quality gate, technical debt and open issues in each run's summary and in the `sonarqube-report` artifact.
 - **Run the system:** `cp .env.example .env && docker compose up -d`, then open <https://localhost> (see [deployment.md](architecture/deployment.md) and the [operations runbook](https://github.com/Orkun174/token-learning-platform/blob/develop/docs/operations.md) for backup, restore and recovery).

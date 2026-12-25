@@ -48,15 +48,20 @@ export function LessonSearchView({ session, onSelectLesson, onCreateNew, onUnaut
         <label className="field"><span>Available To</span><input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <div className="filter-actions"><button type="submit" className="btn-primary" disabled={loading}>Search</button><button type="button" className="btn-secondary" onClick={handleReset} disabled={loading}>Reset</button></div>
       </form>
-      {error ? <p role="alert" className="error-banner">{error}</p> : null}
-      {loading ? <p className="muted">Searching lessons...</p> : lessons.length === 0 ? <p className="muted">No lessons match your filters.</p> : (
+      {error ? (
+        <div role="alert" className="error-banner">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => void runSearch()} disabled={loading}>Retry</button>
+        </div>
+      ) : null}
+      {loading ? <p className="loading-state" role="status">Searching lessons...</p> : lessons.length === 0 ? <p className="empty-state">No lessons match your filters.</p> : (
         <div className="lesson-grid">
           {lessons.map((lesson) => (
             <article key={lesson.id} className="lesson-card">
               <div className="lesson-card-top"><span className="badge">{lesson.level}</span><span className="price-pill">{lesson.price} tokens</span></div>
               <h3>{lesson.subject}</h3>
-              <p className="muted">{lesson.durationMinutes} min · Educator {lesson.educatorId}{lesson.educatorRating != null ? ` · ★ ${lesson.educatorRating.toFixed(1)}` : ""}</p>
-              <p className="muted">{PRICE_LABELS[lesson.priceIndicator]} (suggested: {lesson.suggestedPrice} tokens)</p>
+              <p className="muted">{lesson.durationMinutes} min · Educator {lesson.educatorName?.trim() || lesson.educatorId}{lesson.educatorRating != null ? ` · ★ ${lesson.educatorRating.toFixed(1)}` : ""}</p>
+              <p className="muted"><span className={`price-tag price-${lesson.priceIndicator.toLowerCase()}`}>{PRICE_LABELS[lesson.priceIndicator]}</span> (suggested: {lesson.suggestedPrice} tokens)</p>
               {lesson.description ? <p>{lesson.description}</p> : null}
               <button type="button" className="btn-primary" onClick={() => onSelectLesson(lesson)}>View &amp; Book</button>
             </article>

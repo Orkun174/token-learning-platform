@@ -11,18 +11,21 @@ x-api-env: &api-env
   JWT_TTL_MINUTES: ${JWT_TTL_MINUTES}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
   GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+  ADMIN_IDENTITIES: ${ADMIN_IDENTITIES:-}
   VIDEO_PROVIDER: ${VIDEO_PROVIDER}
   EMAIL_PROVIDER: ${EMAIL_PROVIDER}
   SMTP_URL: ${SMTP_URL}
   WELCOME_GRANT_TOKENS: ${WELCOME_GRANT_TOKENS}
   DISPUTE_WINDOW_HOURS: ${DISPUTE_WINDOW_HOURS}
+  AUTO_COMPLETE_INTERVAL_SECONDS: ${AUTO_COMPLETE_INTERVAL_SECONDS:-60}
   REPEAT_LESSON_LIMIT: ${REPEAT_LESSON_LIMIT}
   REPEAT_LESSON_WINDOW_DAYS: ${REPEAT_LESSON_WINDOW_DAYS}
+  AVAILABILITY_TIME_ZONE: ${AVAILABILITY_TIME_ZONE:-Europe/Istanbul}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
 
 services:
   db:
-    image: postgres:16-alpine
+    image: public.ecr.aws/docker/library/postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -41,7 +44,10 @@ services:
     build: ./backend
     image: ${API_IMAGE:-token-learning-api:local}
     restart: unless-stopped
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # Only the api exchanges the GitHub sign-in code, so the worker does not get it.
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
     volumes:
       - uploads:/app/uploads
     # edge gives outbound HTTPS (OAuth token checks, video, SMTP); no ports are published.
@@ -63,8 +69,11 @@ services:
     restart: unless-stopped
     environment: *api-env
     networks: [internal, edge]
+    # The api container applies the migrations before it reports healthy.
     depends_on:
       db:
+        condition: service_healthy
+      api:
         condition: service_healthy
 
   web:

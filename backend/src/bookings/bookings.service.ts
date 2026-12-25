@@ -1,16 +1,30 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { ProblemException } from '../common/problem.exception';
+import {
+  InMemoryUnitOfWork,
+  UNIT_OF_WORK,
+  type UnitOfWork,
+} from '../database/unit-of-work';
 import { LessonsService } from '../lessons/lessons.service';
 import { WalletService } from '../wallet/wallet.service';
 import { Booking, BookingStatus, NewBookingDto } from './bookings.types';
+import {
+  BOOKINGS_REPOSITORY,
+  InMemoryBookingsRepository,
+  type BookingsRepository,
+} from './bookings.repository';
+import { meetingLinkProviderFromEnv } from './meeting-link';
 
-const ACTIVE_SLOT_STATUSES: ReadonlySet<BookingStatus> = new Set([
-  'PENDING',
-  'CONFIRMED',
-  'DISPUTED',
-]);
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const TWENTY_FOUR_HOURS_MS = 24 * ONE_HOUR_MS;
 
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+/**
+ * BR-08: a pupil can open a dispute until `disputeDeadline`, which is the
+ * lesson end plus DISPUTE_WINDOW_HOURS. After it, the US-12 job pays the
+ * educator. The default is 24 hours; a shorter window (for example `0.1`,
+ * six minutes) makes the payment visible in a live demo.
+ */
+export const DEFAULT_DISPUTE_WINDOW_HOURS = 24;
 
 /**
  * BR-12: repeated lessons between the same pupil and educator are limited so
@@ -33,11 +47,23 @@ function positiveIntFromEnv(name: string, fallback: number): number {
   return value;
 }
 
+function nonNegativeNumberFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`${name} must be a number of 0 or more, got "${raw}"`);
+  }
+  return value;
+}
+
 @Injectable()
 export class BookingsService {
-  private readonly bookingsById = new Map<string, Booking>();
   private readonly locksByBookingId = new Map<string, Promise<unknown>>();
-  private counter = 0;
+  private readonly bookingsRepo: BookingsRepository;
+  private readonly unitOfWork: UnitOfWork;
   private readonly repeatLessonLimit = positiveIntFromEnv(
     'REPEAT_LESSON_LIMIT',
     DEFAULT_REPEAT_LESSON_LIMIT,
@@ -47,16 +73,29 @@ export class BookingsService {
       'REPEAT_LESSON_WINDOW_DAYS',
       DEFAULT_REPEAT_LESSON_WINDOW_DAYS,
     ) * TWENTY_FOUR_HOURS_MS;
+  private readonly disputeWindowHours = nonNegativeNumberFromEnv(
+    'DISPUTE_WINDOW_HOURS',
+    DEFAULT_DISPUTE_WINDOW_HOURS,
+  );
+  private readonly disputeWindowMs = Math.round(
+    this.disputeWindowHours * ONE_HOUR_MS,
+  );
+  private readonly createMeetingLink = meetingLinkProviderFromEnv();
 
   constructor(
     private readonly lessonsService: LessonsService,
     private readonly walletService: WalletService,
-  ) {}
+    @Optional() @Inject(BOOKINGS_REPOSITORY) bookingsRepo?: BookingsRepository,
+    @Optional() @Inject(UNIT_OF_WORK) unitOfWork?: UnitOfWork,
+  ) {
+    this.bookingsRepo = bookingsRepo ?? new InMemoryBookingsRepository();
+    this.unitOfWork = unitOfWork ?? new InMemoryUnitOfWork();
+  }
 
   /**
    * US-09 (T-15, T-16): Request a lesson slot with server-copied tokenCost.
    */
-  createBooking(pupilId: string, body: NewBookingDto): Booking {
+  async createBooking(pupilId: string, body: NewBookingDto): Promise<Booking> {
     if (
       !body ||
       typeof body.lessonId !== 'string' ||
@@ -91,7 +130,7 @@ export class BookingsService {
       );
     }
 
-    const lesson = this.lessonsService.findById(body.lessonId.trim());
+    const lesson = await this.lessonsService.findById(body.lessonId.trim());
     if (!lesson) {
       throw new ProblemException(
         HttpStatus.NOT_FOUND,
@@ -110,7 +149,9 @@ export class BookingsService {
       );
     }
 
-    if (this.hasReachedRepeatLimit(pupilId, lesson.educatorId, startsAtMs)) {
+    if (
+      await this.hasReachedRepeatLimit(pupilId, lesson.educatorId, startsAtMs)
+    ) {
       throw new ProblemException(
         HttpStatus.FORBIDDEN,
         'Repeated lesson limit reached',
@@ -120,16 +161,17 @@ export class BookingsService {
     }
 
     const endsAtMs = startsAtMs + lesson.durationMinutes * 60 * 1000;
-    if (this.hasActiveSlotConflict(lesson.educatorId, startsAtMs, endsAtMs)) {
-      throw new ProblemException(
-        HttpStatus.CONFLICT,
-        'Slot unavailable',
-        'SLOT_UNAVAILABLE',
-        'The educator already has an active booking for this time slot',
-      );
+    if (
+      await this.bookingsRepo.hasActiveOverlap(
+        lesson.educatorId,
+        new Date(startsAtMs),
+        new Date(endsAtMs),
+      )
+    ) {
+      throw slotUnavailable();
     }
 
-    const balance = this.walletService.getBalance(pupilId);
+    const balance = await this.walletService.getBalance(pupilId);
     if (balance.tokenBalance < lesson.price) {
       throw new ProblemException(
         HttpStatus.CONFLICT,
@@ -139,9 +181,7 @@ export class BookingsService {
       );
     }
 
-    this.counter += 1;
-    const booking: Booking = {
-      id: `bkg-${this.counter}`,
+    const booking = await this.bookingsRepo.create({
       lessonId: lesson.id,
       pupilId,
       educatorId: lesson.educatorId,
@@ -151,14 +191,25 @@ export class BookingsService {
       status: 'PENDING',
       meetingLink: null,
       disputeDeadline: null,
-    };
-
-    this.bookingsById.set(booking.id, booking);
-    return { ...booking };
+    });
+    // The database refuses a second active booking at the same start time
+    // even when two requests passed the overlap check together.
+    if (!booking) {
+      throw slotUnavailable();
+    }
+    return booking;
   }
 
-  getBooking(userId: string, bookingId: string): Booking {
-    const booking = this.bookingsById.get(bookingId);
+  /**
+   * Lists bookings where the signed-in user is either the pupil or the educator,
+   * optionally filtered by status, ordered by start time descending (#216).
+   */
+  listBookings(userId: string, status?: BookingStatus): Promise<Booking[]> {
+    return this.bookingsRepo.listForUser(userId, status);
+  }
+
+  async getBooking(userId: string, bookingId: string): Promise<Booking> {
+    const booking = await this.bookingsRepo.findById(bookingId);
     if (!booking) {
       throw new ProblemException(
         HttpStatus.NOT_FOUND,
@@ -177,7 +228,7 @@ export class BookingsService {
       );
     }
 
-    return { ...booking };
+    return booking;
   }
 
   /**
@@ -196,8 +247,7 @@ export class BookingsService {
     bookingId: string,
     now: Date = new Date(),
   ): Promise<Booking> {
-    return this.withBookingLock(bookingId, () => {
-      const booking = this.bookingsById.get(bookingId);
+    return this.changeBooking(bookingId, async (booking) => {
       if (!booking) {
         throw new ProblemException(
           HttpStatus.NOT_FOUND,
@@ -226,7 +276,7 @@ export class BookingsService {
           );
         }
         // Atomic unit: if the refund throws, the booking stays CONFIRMED.
-        this.walletService.refundEscrow(
+        await this.walletService.refundEscrow(
           booking.pupilId,
           booking.id,
           booking.tokenCost,
@@ -245,21 +295,18 @@ export class BookingsService {
         status: 'CANCELLED',
         meetingLink: null,
       };
-      this.bookingsById.set(booking.id, cancelled);
-      return { ...cancelled };
+      return this.bookingsRepo.update(cancelled);
     });
   }
 
   /**
    * US-10 (T-17, T-18): Confirm a pending booking and write ESCROW_HOLD atomically.
    * Serialized per bookingId so concurrent confirmations cannot double-confirm.
-   * With the in-memory store the body runs synchronously, so the lock only
-   * matters once the store becomes asynchronous (PostgreSQL, ADR-03); there it
-   * must be backed by `SELECT ... FOR UPDATE` on the booking row.
+   * With PostgreSQL the booking row is locked with `SELECT ... FOR UPDATE`,
+   * so this also holds across API and worker processes.
    */
   confirmBooking(educatorId: string, bookingId: string): Promise<Booking> {
-    return this.withBookingLock(bookingId, () => {
-      const booking = this.bookingsById.get(bookingId);
+    return this.changeBooking(bookingId, async (booking) => {
       if (!booking) {
         throw new ProblemException(
           HttpStatus.NOT_FOUND,
@@ -288,24 +335,165 @@ export class BookingsService {
       }
 
       // Atomic unit: if holdEscrow throws (e.g. insufficient tokens), booking stays PENDING.
-      this.walletService.holdEscrow(
+      await this.walletService.holdEscrow(
         booking.pupilId,
         booking.id,
         booking.tokenCost,
       );
 
       const disputeDeadline = new Date(
-        Date.parse(booking.endsAt) + TWENTY_FOUR_HOURS_MS,
+        Date.parse(booking.endsAt) + this.disputeWindowMs,
       ).toISOString();
 
       const confirmed: Booking = {
         ...booking,
         status: 'CONFIRMED',
-        meetingLink: `https://meet.tokenlearning.local/${booking.id}`,
+        meetingLink: this.createMeetingLink(),
         disputeDeadline,
       };
-      this.bookingsById.set(booking.id, confirmed);
-      return { ...confirmed };
+      return this.bookingsRepo.update(confirmed);
+    });
+  }
+
+  /**
+   * US-13 (T-23, T-24, BR-08, BR-13): Transitions a CONFIRMED booking to DISPUTED
+   * when requested by its pupil at or before `disputeDeadline`. Runs under the same
+   * per-booking lock as `completeDueBookings`, so a dispute and automatic completion
+   * can never both succeed; tokens remain held until an administrator resolves it.
+   */
+  markDisputed(
+    pupilId: string,
+    bookingId: string,
+    now: Date = new Date(),
+  ): Promise<Booking> {
+    return this.changeBooking(bookingId, async (booking) => {
+      if (!booking) {
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          `Booking ${bookingId} was not found`,
+        );
+      }
+
+      if (booking.pupilId !== pupilId) {
+        throw new ProblemException(
+          HttpStatus.FORBIDDEN,
+          'Forbidden',
+          'FORBIDDEN',
+          'Only the pupil of this booking can open a dispute',
+        );
+      }
+
+      if (booking.status === 'DISPUTED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute already exists',
+          'DISPUTE_ALREADY_EXISTS',
+          'A dispute has already been opened for this booking',
+        );
+      }
+
+      if (booking.status === 'COMPLETED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute window closed',
+          'DISPUTE_WINDOW_CLOSED',
+          'The lesson has already been completed',
+        );
+      }
+
+      if (booking.status !== 'CONFIRMED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          `Cannot open a dispute for booking in status ${booking.status}`,
+        );
+      }
+
+      if (now.getTime() < Date.parse(booking.startsAt)) {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Invalid status transition',
+          'INVALID_STATUS_TRANSITION',
+          'Cannot open a dispute before the lesson has started',
+        );
+      }
+
+      if (
+        booking.disputeDeadline === null ||
+        now.getTime() > Date.parse(booking.disputeDeadline)
+      ) {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute window closed',
+          'DISPUTE_WINDOW_CLOSED',
+          `The ${this.disputeWindowHours}-hour dispute window has closed`,
+        );
+      }
+
+      return this.bookingsRepo.update({ ...booking, status: 'DISPUTED' });
+    });
+  }
+
+  /**
+   * US-14 (T-31, FR-21): Resolves a DISPUTED booking via a compensating escrow
+   * ledger entry and updates the booking status atomically under the booking lock:
+   * - `RESOLVED_RELEASE` -> `ESCROW_RELEASE` to educator, booking `COMPLETED`
+   * - `RESOLVED_REFUND`  -> `ESCROW_REFUND` to pupil, booking `CANCELLED`
+   * - `NO_SHOW`          -> `ESCROW_REFUND` to pupil, booking `NO_SHOW`
+   * Only an admin resolves disputes, so the ledger entry is created by `ADMIN`.
+   */
+  resolveDisputedBooking(
+    bookingId: string,
+    decision: 'RESOLVED_REFUND' | 'RESOLVED_RELEASE' | 'NO_SHOW',
+  ): Promise<Booking> {
+    return this.changeBooking(bookingId, async (booking) => {
+      if (!booking) {
+        throw new ProblemException(
+          HttpStatus.NOT_FOUND,
+          'Not found',
+          'NOT_FOUND',
+          `Booking ${bookingId} was not found`,
+        );
+      }
+
+      if (booking.status !== 'DISPUTED') {
+        throw new ProblemException(
+          HttpStatus.CONFLICT,
+          'Dispute already resolved',
+          'DISPUTE_ALREADY_RESOLVED',
+          `Booking ${bookingId} is not in DISPUTED status`,
+        );
+      }
+
+      let nextStatus: BookingStatus;
+      if (decision === 'RESOLVED_RELEASE') {
+        await this.walletService.releaseEscrow(
+          booking.pupilId,
+          booking.educatorId,
+          booking.id,
+          booking.tokenCost,
+          'ADMIN',
+        );
+        nextStatus = 'COMPLETED';
+      } else {
+        await this.walletService.refundEscrow(
+          booking.pupilId,
+          booking.id,
+          booking.tokenCost,
+          'ADMIN',
+        );
+        nextStatus = decision === 'NO_SHOW' ? 'NO_SHOW' : 'CANCELLED';
+      }
+
+      const resolved: Booking = {
+        ...booking,
+        status: nextStatus,
+        meetingLink: null,
+      };
+      return this.bookingsRepo.update(resolved);
     });
   }
 
@@ -317,8 +505,9 @@ export class BookingsService {
    *
    * Safe to run repeatedly and in parallel: each booking is completed under
    * its lock and the status is checked again inside it, and the ledger key
-   * `release:{bookingId}` stops a second payment. With PostgreSQL the
-   * selection becomes `SELECT ... FOR UPDATE SKIP LOCKED` (ADR-03).
+   * `release:{bookingId}` stops a second payment. With PostgreSQL the lock is
+   * the booking row (`SELECT ... FOR UPDATE`), so a dispute saved by the API
+   * stops the worker from paying (BR-13).
    *
    * Returns the bookings completed by this run; a booking that fails is
    * skipped and reported in `failed` so the others still complete.
@@ -328,17 +517,14 @@ export class BookingsService {
     failed: Array<{ bookingId: string; error: unknown }>;
   }> {
     const nowMs = now.getTime();
-    const dueIds = [...this.bookingsById.values()]
-      .filter((booking) => this.isDueForCompletion(booking, nowMs))
-      .map((booking) => booking.id);
+    const dueIds = await this.bookingsRepo.listDueForCompletion(now);
 
     const completed: Booking[] = [];
     const failed: Array<{ bookingId: string; error: unknown }> = [];
 
     for (const bookingId of dueIds) {
       try {
-        const result = await this.withBookingLock(bookingId, () => {
-          const booking = this.bookingsById.get(bookingId);
+        const result = await this.changeBooking(bookingId, async (booking) => {
           // Re-check under the lock: a dispute or another run may have won.
           if (!booking || !this.isDueForCompletion(booking, nowMs)) {
             return null;
@@ -346,16 +532,14 @@ export class BookingsService {
 
           // Atomic unit: if the release throws, the booking stays CONFIRMED
           // and the next run tries again.
-          this.walletService.releaseEscrow(
+          await this.walletService.releaseEscrow(
             booking.pupilId,
             booking.educatorId,
             booking.id,
             booking.tokenCost,
           );
 
-          const done: Booking = { ...booking, status: 'COMPLETED' };
-          this.bookingsById.set(booking.id, done);
-          return { ...done };
+          return this.bookingsRepo.update({ ...booking, status: 'COMPLETED' });
         });
         if (result) {
           completed.push(result);
@@ -376,47 +560,36 @@ export class BookingsService {
     );
   }
 
-  private hasReachedRepeatLimit(
+  private async hasReachedRepeatLimit(
     pupilId: string,
     educatorId: string,
     startsAtMs: number,
-  ): boolean {
-    let count = 0;
-    for (const existing of this.bookingsById.values()) {
-      if (
-        existing.pupilId !== pupilId ||
-        existing.educatorId !== educatorId ||
-        existing.status === 'CANCELLED'
-      ) {
-        continue;
-      }
-      const distance = Math.abs(Date.parse(existing.startsAt) - startsAtMs);
-      if (distance < this.repeatLessonWindowMs) {
-        count += 1;
-      }
-    }
+  ): Promise<boolean> {
+    const count = await this.bookingsRepo.countRepeatBookings(
+      pupilId,
+      educatorId,
+      new Date(startsAtMs),
+      this.repeatLessonWindowMs,
+    );
     return count >= this.repeatLessonLimit;
   }
 
-  private hasActiveSlotConflict(
-    educatorId: string,
-    startsAtMs: number,
-    endsAtMs: number,
-  ): boolean {
-    for (const existing of this.bookingsById.values()) {
-      if (
-        existing.educatorId !== educatorId ||
-        !ACTIVE_SLOT_STATUSES.has(existing.status)
-      ) {
-        continue;
-      }
-      const existingStart = Date.parse(existing.startsAt);
-      const existingEnd = Date.parse(existing.endsAt);
-      if (startsAtMs < existingEnd && endsAtMs > existingStart) {
-        return true;
-      }
-    }
-    return false;
+  /**
+   * Runs `change` on the booking as one unit of work: in one database
+   * transaction that starts by locking the booking row, so the status change
+   * and its ledger entries are saved together or not at all, and two changes
+   * of the same booking never overlap (BR-13). The in-process queue keeps the
+   * same order for the in-memory stores.
+   */
+  private changeBooking<T>(
+    bookingId: string,
+    change: (booking: Booking | undefined) => Promise<T>,
+  ): Promise<T> {
+    return this.withBookingLock(bookingId, () =>
+      this.unitOfWork.run(async () =>
+        change(await this.bookingsRepo.findByIdForUpdate(bookingId)),
+      ),
+    );
   }
 
   private withBookingLock<T>(
@@ -441,4 +614,13 @@ export class BookingsService {
     this.locksByBookingId.set(bookingId, cleanup);
     return next;
   }
+}
+
+function slotUnavailable(): ProblemException {
+  return new ProblemException(
+    HttpStatus.CONFLICT,
+    'Slot unavailable',
+    'SLOT_UNAVAILABLE',
+    'The educator already has an active booking for this time slot',
+  );
 }

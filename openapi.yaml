@@ -86,6 +86,83 @@ paths:
                 status: 503
                 code: PROVIDER_UNAVAILABLE
 
+  /auth/github/start:
+    get:
+      tags: [Auth]
+      summary: Open the GitHub sign-in page
+      description: >-
+        The sign-in button opens this address in the browser (not with fetch).
+        It sets a short-lived HttpOnly cookie and redirects to GitHub, which
+        returns to the web page `/auth/callback` with `code` and `state`, or
+        with `error` when the user cancels. If GitHub sign-in is not configured
+        on the server, it redirects to `/auth/callback?error=provider_unavailable`.
+      operationId: startGithubSignIn
+      security: []
+      responses:
+        '302':
+          description: Redirect to GitHub, or to the web callback page with `error`
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+
+  /auth/github/callback:
+    post:
+      tags: [Auth]
+      summary: Finish the GitHub sign-in
+      description: >-
+        The web page `/auth/callback` sends the `code` and `state` it received
+        from GitHub. The server checks `state` against the cookie of
+        `/auth/github/start`, exchanges the code with its client secret and
+        returns the same session as `/auth/login`. A code works only once.
+      operationId: finishGithubSignIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GithubCallback'
+      responses:
+        '200':
+          description: Successfully authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: >-
+            `code` or `state` is missing (`VALIDATION_ERROR`), or the sign-in was
+            not started in this browser or is older than 10 minutes
+            (`INVALID_OAUTH_STATE`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Invalid sign-in state
+                status: 400
+                code: INVALID_OAUTH_STATE
+        '401':
+          description: The code is wrong, expired or already used
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Invalid provider token
+                status: 401
+                code: INVALID_PROVIDER_TOKEN
+        '503':
+          description: GitHub could not be reached, or GitHub sign-in is not configured on the server
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Provider unavailable
+                status: 503
+                code: PROVIDER_UNAVAILABLE
+
   /wallet/balance:
     get:
       tags: [Wallet]
@@ -138,12 +215,19 @@ paths:
         - in: query
           name: from
           required: false
-          description: Only listings with an available slot at or after this time
+          description: >-
+            Only listings whose educator has a weekly availability slot that
+            overlaps the range from `from` to `to`. The slots are read in the
+            platform time zone (`AVAILABILITY_TIME_ZONE`, Europe/Istanbul by
+            default). An educator without any slot is not found when `from` or
+            `to` is given. With only `from`, the range is one week from it.
           schema: { type: string, format: date-time }
         - in: query
           name: to
           required: false
-          description: Only listings with an available slot before this time
+          description: >-
+            The end of the range, see `from`. With only `to`, the range is the
+            week before it. A `to` earlier than `from` returns 400.
           schema: { type: string, format: date-time }
         - in: query
           name: maxPrice
@@ -235,6 +319,33 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /bookings:
+    get:
+      tags: [Bookings]
+      summary: List the bookings of the current user
+      description: >-
+        Returns only bookings in which the signed-in user is the pupil or the
+        educator, ordered by start time descending.
+      operationId: listBookings
+      parameters:
+        - in: query
+          name: status
+          required: false
+          description: Only return bookings with this status
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
+      responses:
+        '200':
+          description: Bookings of the current user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags: [Bookings]
       summary: Request a lesson slot
@@ -875,6 +986,13 @@ components:
         provider: github
         token: oauth2_access_token_example
 
+    GithubCallback:
+      type: object
+      required: [code, state]
+      properties:
+        code: { type: string, minLength: 1, description: One-time code from GitHub }
+        state: { type: string, minLength: 1, description: The value GitHub returned unchanged }
+
     AuthSession:
       type: object
       required: [accessToken, userId]
@@ -918,14 +1036,18 @@ components:
         bio: { type: string, maxLength: 500 }
         skills:
           type: array
-          description: Subjects the user can teach
-          items: { type: string, example: Linear Algebra }
+          description: Subjects the user can teach. Repeats are dropped.
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 50, example: Linear Algebra }
         interests:
           type: array
-          description: Subjects the user wants to learn
-          items: { type: string, example: Spanish }
+          description: Subjects the user wants to learn. Repeats are dropped.
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 50, example: Spanish }
         availability:
           type: array
+          description: Replaces the whole weekly availability; an empty list clears it
+          maxItems: 30
           items:
             $ref: '#/components/schemas/AvailabilitySlot'
 
@@ -947,11 +1069,13 @@ components:
         ratingCount: { type: integer, minimum: 0, example: 12 }
 
     UserProfile:
-      description: The profile of the signed-in user; email is visible only to its owner
+      description: >-
+        The profile of the signed-in user. The email is left out when the
+        sign-in provider did not give one, and is visible only to its owner.
       allOf:
         - $ref: '#/components/schemas/PublicProfile'
         - type: object
-          required: [email, role]
+          required: [role]
           properties:
             email: { type: string, format: email }
             role:
@@ -1022,6 +1146,7 @@ components:
           properties:
             id: { type: string, example: lsn-301 }
             educatorId: { type: string, example: edu-202 }
+            educatorName: { type: string, example: Ayşe K. }
             educatorRating: { type: number, minimum: 0, maximum: 5, example: 4.6 }
             suggestedPrice: { type: integer, example: 10 }
             priceIndicator:

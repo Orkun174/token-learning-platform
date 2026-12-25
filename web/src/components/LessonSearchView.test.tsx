@@ -273,16 +273,19 @@ describe('LessonSearchView', () => {
     ).toHaveTextContent('Network error')
   })
 
-  it('handles unexpected errors', async () => {
-    vi.mocked(searchLessons).mockRejectedValue(
-      'Unexpected failure',
-    )
+  it('handles unexpected errors and retries', async () => {
+    vi.mocked(searchLessons)
+      .mockRejectedValueOnce('Unexpected failure')
+      .mockResolvedValueOnce([])
 
     renderView()
 
     expect(
       await screen.findByRole('alert'),
     ).toHaveTextContent('Failed to load lessons.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No lessons match your filters.')).toBeInTheDocument()
   })
 
   it('opens the lesson creation view', async () => {
@@ -296,5 +299,36 @@ describe('LessonSearchView', () => {
     )
 
     expect(onCreateNew).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows educatorName when available and falls back to educatorId', async () => {
+    vi.mocked(searchLessons).mockResolvedValue([
+      {
+        id: 'lsn-1',
+        educatorId: 'edu-1',
+        educatorName: 'Ayşe Kaya',
+        subject: 'Physics',
+        level: 'BEGINNER',
+        durationMinutes: 60,
+        price: 10,
+        suggestedPrice: 10,
+        priceIndicator: 'AROUND_AVERAGE',
+      },
+      {
+        id: 'lsn-2',
+        educatorId: 'edu-2',
+        subject: 'Chemistry',
+        level: 'INTERMEDIATE',
+        durationMinutes: 45,
+        price: 12,
+        suggestedPrice: 12,
+        priceIndicator: 'AROUND_AVERAGE',
+      },
+    ])
+
+    renderView()
+
+    expect(await screen.findByText(/Educator Ayşe Kaya/)).toBeInTheDocument()
+    expect(screen.getByText(/Educator edu-2/)).toBeInTheDocument()
   })
 })

@@ -1,15 +1,22 @@
-import { useState, type FormEvent } from "react"
-import { cancelBooking, confirmBooking, getBooking, openDispute, rateBooking } from "../api/bookings"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { cancelBooking, confirmBooking, listBookings, openDispute, rateBooking } from "../api/bookings"
 import { ApiError } from "../api/client"
 import type { AuthSession, Booking, BookingStatus, DisputeReason } from "../types/api"
 
-interface MyBookingsViewProps { session: AuthSession; bookings: Booking[]; onUpsertBooking: (booking: Booking) => void; onUnauthorized: () => void }
+interface MyBookingsViewProps {
+  session: AuthSession
+  bookings: Booking[]
+  onSetBookings: (bookings: Booking[]) => void
+  onUpsertBooking: (booking: Booking) => void
+  onBalanceChange?: () => void
+  onUnauthorized: () => void
+}
 
-const STATUS_TABS: Array<"ALL" | BookingStatus> = ["ALL", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "DISPUTED"]
+const STATUS_TABS: Array<"ALL" | BookingStatus> = ["ALL", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "DISPUTED" ]
 
-export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthorized }: MyBookingsViewProps) {
+export function MyBookingsView({ session, bookings, onSetBookings, onUpsertBooking, onBalanceChange, onUnauthorized }: MyBookingsViewProps) {
   const [activeTab, setActiveTab] = useState<"ALL" | BookingStatus>("ALL")
-  const [lookupId, setLookupId] = useState("")
+  const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [disputeBookingId, setDisputeBookingId] = useState<string | null>(null)
   const [disputeReason, setDisputeReason] = useState<DisputeReason>("EDUCATOR_ABSENT")
@@ -20,32 +27,50 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  function handleApiErr(err: unknown, fallback: string) {
-    if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
+  const onSetBookingsRef = useRef(onSetBookings)
+  const onUnauthorizedRef = useRef(onUnauthorized)
+  useEffect(() => {
+    onSetBookingsRef.current = onSetBookings
+    onUnauthorizedRef.current = onUnauthorized
+  }, [onSetBookings, onUnauthorized])
+
+  const handleApiErr = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.status === 401) { onUnauthorizedRef.current(); return }
     setError(err instanceof ApiError && err.detail ? `${err.message}: ${err.detail}` : err instanceof Error ? err.message : fallback)
-  }
+  }, [])
 
-  async function handleLookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!lookupId.trim()) return
-    setBusyId("lookup")
+  const loadBookings = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const items = await listBookings(session)
+      onSetBookingsRef.current(items)
+    } catch (err) {
+      handleApiErr(err, "Could not load your bookings.")
+    } finally {
+      setLoading(false)
+    }
+  }, [session, handleApiErr])
+
+  useEffect(() => {
+    void loadBookings()
+  }, [loadBookings])
+
+  async function handleTransition(booking: Booking, action: "confirm" | "cancel") {
+    setBusyId(booking.id)
     setError(null)
     setNotice(null)
     try {
-      const found = await getBooking(session, lookupId.trim())
-      onUpsertBooking(found)
-      setLookupId("")
-    } catch (err) { handleApiErr(err, "Booking not found.") } finally { setBusyId(null) }
-  }
-
-  async function handleTransition(bookingId: string, action: "confirm" | "cancel") {
-    setBusyId(bookingId)
-    setError(null)
-    setNotice(null)
-    try {
-      const updated = action === "confirm" ? await confirmBooking(session, bookingId) : await cancelBooking(session, bookingId)
+      const updated = action === "confirm" ? await confirmBooking(session, booking.id) : await cancelBooking(session, booking.id)
       onUpsertBooking(updated)
-      setNotice(action === "confirm" ? "Booking confirmed; tokens held in escrow." : "Booking cancelled; held tokens refunded.")
+      onBalanceChange?.()
+      if (action === "confirm") {
+        setNotice("Booking confirmed; tokens held in escrow.")
+      } else if (booking.status === "CONFIRMED") {
+        setNotice("Booking cancelled; held tokens refunded.")
+      } else {
+        setNotice("Booking cancelled. No tokens were held.")
+      }
     } catch (err) { handleApiErr(err, "Could not update booking.") } finally { setBusyId(null) }
   }
 
@@ -78,33 +103,54 @@ export function MyBookingsView({ session, bookings, onUpsertBooking, onUnauthori
 
   return (
     <section className="card" aria-labelledby="bookings-heading">
-      <p className="eyebrow">Escrow Lifecycle</p>
-      <h2 id="bookings-heading">My Bookings</h2>
-      <form className="inline-form" onSubmit={handleLookup}>
-        <input type="text" value={lookupId} onChange={(e) => setLookupId(e.target.value)} placeholder="Lookup booking by ID (e.g. bkg-9901)" aria-label="Booking ID" />
-        <button type="submit" className="btn-secondary" disabled={busyId === "lookup"}>Load Booking</button>
-      </form>
+      <div className="section-header">
+        <div>
+          <p className="eyebrow">Escrow Lifecycle</p>
+          <h2 id="bookings-heading">My Bookings</h2>
+        </div>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            onBalanceChange?.()
+            void loadBookings()
+          }}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+      </div>
       <div className="tab-row" role="tablist">
         {STATUS_TABS.map((tab) => (
           <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "tab-btn active" : "tab-btn"} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </div>
       {notice ? <p role="status" className="success-banner">{notice}</p> : null}
-      {error ? <p role="alert" className="error-banner">{error}</p> : null}
-      {filtered.length === 0 ? <p className="muted">No bookings in this view. Book a lesson or load one by ID.</p> : (
+      {error ? (
+        <div role="alert" className="error-banner">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => void loadBookings()} disabled={loading}>Retry</button>
+        </div>
+      ) : null}
+      {loading ? <p className="loading-state" role="status">Loading your bookings...</p> : filtered.length === 0 ? <p className="empty-state">No bookings in this view. Book a lesson from Lesson Search.</p> : (
         <div className="booking-list">
           {filtered.map((b) => {
             const isEducator = b.educatorId === session.userId
             const isPupil = b.pupilId === session.userId
             return (
               <article key={b.id} className="booking-card">
-                <div className="lesson-card-top"><strong>Booking {b.id}</strong><span className="badge">{b.status}</span></div>
+                <div className="lesson-card-top"><strong>Booking {b.id}</strong><span className={`status-badge status-${b.status.toLowerCase()}`}>{b.status}</span></div>
                 <p className="muted">Lesson {b.lessonId} · {b.tokenCost} tokens · {new Date(b.startsAt).toLocaleString()}</p>
-                {b.meetingLink ? <p><a href={b.meetingLink} target="_blank" rel="noreferrer">Join Session Link</a></p> : null}
+                {b.status === "CONFIRMED" && b.meetingLink ? (
+                  <div className="meeting-row">
+                    <a href={b.meetingLink} target="_blank" rel="noreferrer" className="btn-primary">Join lesson</a>
+                    <span className="muted">The first person to join must sign in to Jitsi (Google, GitHub or Facebook).</span>
+                  </div>
+                ) : null}
                 {b.status === "CONFIRMED" && b.disputeDeadline ? <p className="muted">Auto-completes after {new Date(b.disputeDeadline).toLocaleString()} unless disputed.</p> : null}
                 <div className="action-row">
-                  {b.status === "PENDING" && isEducator ? <button type="button" className="btn-primary" disabled={busyId === b.id} onClick={() => void handleTransition(b.id, "confirm")}>Confirm Booking</button> : null}
-                  {(b.status === "PENDING" || b.status === "CONFIRMED") && (isPupil || isEducator) ? <button type="button" className="btn-secondary" disabled={busyId === b.id} onClick={() => void handleTransition(b.id, "cancel")}>Cancel Booking</button> : null}
+                  {b.status === "PENDING" && isEducator ? <button type="button" className="btn-primary" disabled={busyId === b.id} onClick={() => void handleTransition(b, "confirm")}>Confirm Booking</button> : null}
+                  {(b.status === "PENDING" || b.status === "CONFIRMED") && (isPupil || isEducator) ? <button type="button" className="btn-secondary" disabled={busyId === b.id} onClick={() => void handleTransition(b, "cancel")}>Cancel Booking</button> : null}
                   {b.status === "CONFIRMED" && isPupil ? <button type="button" className="btn-secondary" onClick={() => setDisputeBookingId(disputeBookingId === b.id ? null : b.id)}>Open Dispute</button> : null}
                   {b.status === "COMPLETED" && (isPupil || isEducator) ? <button type="button" className="btn-primary" onClick={() => setRatingBookingId(ratingBookingId === b.id ? null : b.id)}>Rate Participant</button> : null}
                 </div>

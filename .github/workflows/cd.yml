@@ -3,8 +3,8 @@ name: CD
 # Continuous delivery (#169): builds the api and web images and publishes them
 # to GitHub Container Registry. A demo server can then start a release without
 # building anything:
-#   API_IMAGE=ghcr.io/orkun174/token-learning-platform-api:sprint-3 \
-#   WEB_IMAGE=ghcr.io/orkun174/token-learning-platform-web:sprint-3 \
+#   API_IMAGE=ghcr.io/orkun174/token-learning-platform-api:v1.0 \
+#   WEB_IMAGE=ghcr.io/orkun174/token-learning-platform-web:v1.0 \
 #   docker compose up -d --no-build
 on:
   push:

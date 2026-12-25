@@ -16,11 +16,11 @@ describe('US-11 cancel a booking and refund held tokens', () => {
   let walletService: WalletService;
   let bookingsService: BookingsService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const lessonsService = new LessonsService();
     walletService = new WalletService(new LedgerStore());
     bookingsService = new BookingsService(lessonsService, walletService);
-    lessonsService.registerLesson({
+    await lessonsService.registerLesson({
       id: 'lsn-1',
       educatorId,
       subject: 'Linear Algebra',
@@ -28,10 +28,10 @@ describe('US-11 cancel a booking and refund held tokens', () => {
       durationMinutes: 60,
       price: 8,
     });
-    walletService.grantWelcomeBalance(pupilId, 10);
+    await walletService.grantWelcomeBalance(pupilId, 10);
   });
 
-  function pendingBooking(startsAt = slotStart): Booking {
+  function pendingBooking(startsAt = slotStart): Promise<Booking> {
     return bookingsService.createBooking(pupilId, {
       lessonId: 'lsn-1',
       startsAt,
@@ -39,17 +39,20 @@ describe('US-11 cancel a booking and refund held tokens', () => {
   }
 
   async function confirmedBooking(): Promise<Booking> {
-    return bookingsService.confirmBooking(educatorId, pendingBooking().id);
+    return bookingsService.confirmBooking(
+      educatorId,
+      (await pendingBooking()).id,
+    );
   }
 
-  function entries(type: string) {
-    return walletService
-      .listTransactions(pupilId, 100)
-      .filter((e) => e.type === type);
+  async function entries(type: string) {
+    return (await walletService.listTransactions(pupilId, 100)).filter(
+      (e) => e.type === type,
+    );
   }
 
   it('cancels a PENDING booking without a ledger entry (FR-19)', async () => {
-    const booking = pendingBooking();
+    const booking = await pendingBooking();
 
     const cancelled = await bookingsService.cancelBooking(
       pupilId,
@@ -58,8 +61,8 @@ describe('US-11 cancel a booking and refund held tokens', () => {
     );
 
     expect(cancelled).toMatchObject({ status: 'CANCELLED', meetingLink: null });
-    expect(entries('ESCROW_REFUND')).toHaveLength(0);
-    expect(walletService.getBalance(pupilId)).toEqual({
+    expect(await entries('ESCROW_REFUND')).toHaveLength(0);
+    expect(await walletService.getBalance(pupilId)).toEqual({
       userId: pupilId,
       tokenBalance: 10,
       heldTokens: 0,
@@ -68,7 +71,7 @@ describe('US-11 cancel a booking and refund held tokens', () => {
 
   it('cancels a CONFIRMED booking and refunds the held tokens to the pupil (T-21)', async () => {
     const booking = await confirmedBooking();
-    expect(walletService.getBalance(pupilId)).toMatchObject({
+    expect(await walletService.getBalance(pupilId)).toMatchObject({
       tokenBalance: 2,
       heldTokens: 8,
     });
@@ -84,12 +87,12 @@ describe('US-11 cancel a booking and refund held tokens', () => {
       status: 'CANCELLED',
       meetingLink: null,
     });
-    expect(walletService.getBalance(pupilId)).toEqual({
+    expect(await walletService.getBalance(pupilId)).toEqual({
       userId: pupilId,
       tokenBalance: 10,
       heldTokens: 0,
     });
-    expect(entries('ESCROW_REFUND')).toEqual([
+    expect(await entries('ESCROW_REFUND')).toEqual([
       expect.objectContaining({ amount: 8, bookingId: booking.id }),
     ]);
   });
@@ -99,15 +102,15 @@ describe('US-11 cancel a booking and refund held tokens', () => {
 
     await bookingsService.cancelBooking(educatorId, booking.id, beforeStart);
 
-    expect(walletService.getBalance(pupilId).tokenBalance).toBe(10);
-    expect(walletService.getBalance(educatorId).tokenBalance).toBe(0);
+    expect((await walletService.getBalance(pupilId)).tokenBalance).toBe(10);
+    expect((await walletService.getBalance(educatorId)).tokenBalance).toBe(0);
   });
 
   it('frees the slot so it can be booked again', async () => {
     const booking = await confirmedBooking();
     await bookingsService.cancelBooking(pupilId, booking.id, beforeStart);
 
-    expect(pendingBooking().status).toBe('PENDING');
+    expect((await pendingBooking()).status).toBe('PENDING');
   });
 
   it('refunds once when two cancellations race', async () => {
@@ -131,15 +134,15 @@ describe('US-11 cancel a booking and refund held tokens', () => {
         code: 'INVALID_STATUS_TRANSITION',
       },
     });
-    expect(entries('ESCROW_REFUND')).toHaveLength(1);
-    expect(walletService.getBalance(pupilId).tokenBalance).toBe(10);
+    expect(await entries('ESCROW_REFUND')).toHaveLength(1);
+    expect((await walletService.getBalance(pupilId)).tokenBalance).toBe(10);
   });
 
   it.each(['COMPLETED', 'CANCELLED', 'DISPUTED', 'NO_SHOW'] as const)(
     'returns 409 INVALID_STATUS_TRANSITION for a %s booking (T-22)',
     async (status) => {
       const booking = await confirmedBooking();
-      bookingsService['bookingsById'].set(booking.id, { ...booking, status });
+      await bookingsService['bookingsRepo'].update({ ...booking, status });
 
       await expect(
         bookingsService.cancelBooking(pupilId, booking.id, beforeStart),
@@ -149,7 +152,7 @@ describe('US-11 cancel a booking and refund held tokens', () => {
           code: 'INVALID_STATUS_TRANSITION',
         },
       });
-      expect(entries('ESCROW_REFUND')).toHaveLength(0);
+      expect(await entries('ESCROW_REFUND')).toHaveLength(0);
     },
   );
 
@@ -168,21 +171,21 @@ describe('US-11 cancel a booking and refund held tokens', () => {
         code: 'INVALID_STATUS_TRANSITION',
       },
     });
-    expect(bookingsService.getBooking(pupilId, booking.id).status).toBe(
+    expect((await bookingsService.getBooking(pupilId, booking.id)).status).toBe(
       'CONFIRMED',
     );
-    expect(walletService.getBalance(pupilId).heldTokens).toBe(8);
+    expect((await walletService.getBalance(pupilId)).heldTokens).toBe(8);
   });
 
   it('returns 403 FORBIDDEN for someone who is not a participant', async () => {
-    const booking = pendingBooking();
+    const booking = await pendingBooking();
 
     await expect(
       bookingsService.cancelBooking(strangerId, booking.id, beforeStart),
     ).rejects.toMatchObject({
       problem: { status: HttpStatus.FORBIDDEN, code: 'FORBIDDEN' },
     });
-    expect(bookingsService.getBooking(pupilId, booking.id).status).toBe(
+    expect((await bookingsService.getBooking(pupilId, booking.id)).status).toBe(
       'PENDING',
     );
   });
@@ -204,20 +207,20 @@ describe('US-11 cancel a booking and refund held tokens', () => {
     await expect(
       bookingsService.cancelBooking(pupilId, booking.id, beforeStart),
     ).rejects.toThrow('ledger unavailable');
-    expect(bookingsService.getBooking(pupilId, booking.id).status).toBe(
+    expect((await bookingsService.getBooking(pupilId, booking.id)).status).toBe(
       'CONFIRMED',
     );
   });
 
-  it('records the refund only once even when called twice', () => {
-    walletService.holdEscrow(pupilId, 'bkg-x', 5);
+  it('records the refund only once even when called twice', async () => {
+    await walletService.holdEscrow(pupilId, 'bkg-x', 5);
 
-    const first = walletService.refundEscrow(pupilId, 'bkg-x', 5);
-    const second = walletService.refundEscrow(pupilId, 'bkg-x', 5);
+    const first = await walletService.refundEscrow(pupilId, 'bkg-x', 5);
+    const second = await walletService.refundEscrow(pupilId, 'bkg-x', 5);
 
     expect(first.refunded).toBe(true);
     expect(second.refunded).toBe(false);
-    expect(walletService.getBalance(pupilId)).toMatchObject({
+    expect(await walletService.getBalance(pupilId)).toMatchObject({
       tokenBalance: 10,
       heldTokens: 0,
     });
@@ -225,7 +228,7 @@ describe('US-11 cancel a booking and refund held tokens', () => {
 
   it('is exposed by the controller for the signed-in user', async () => {
     const controller = new BookingsController(bookingsService);
-    const booking = pendingBooking('2999-01-01T10:00:00.000Z');
+    const booking = await pendingBooking('2999-01-01T10:00:00.000Z');
 
     await expect(
       controller.cancelBooking({ userId: pupilId, role: 'USER' }, booking.id),

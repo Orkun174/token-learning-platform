@@ -1,7 +1,8 @@
 name: CI
 
 # Lint, build and unit tests with a 50% coverage gate for the API and the
-# web application (#158, #159), and a Docker Compose smoke test (#157).
+# web application (#158, #159), a Docker Compose smoke test (#157) and the
+# browser and PostgreSQL integration tests against the Compose set-up (#222).
 on:
   pull_request:
     branches: [develop, main]
@@ -25,6 +26,21 @@ jobs:
   api:
     name: API – lint, build, unit tests
     runs-on: ubuntu-latest
+    # The API tests also run against PostgreSQL (#214).
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: tokens
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d tokens"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -53,6 +69,15 @@ jobs:
 
       - name: API tests (e2e)
         run: npm run test:e2e
+
+      - name: API tests (e2e) on PostgreSQL
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/tokens
+          JEST_JUNIT_OUTPUT_NAME: junit-e2e-postgres.xml
+          JEST_JUNIT_SUITE_NAME: API e2e tests on PostgreSQL
+        run: |
+          npx prisma migrate deploy
+          npm run test:e2e -- --runInBand
 
       - name: Coverage summary
         if: always()
@@ -144,6 +169,11 @@ jobs:
   docker:
     name: Docker – compose build and smoke test
     runs-on: ubuntu-latest
+    env:
+      # Port 443 is sometimes already in use on the GitHub runner, so the job
+      # publishes other host ports. The defaults in .env.example stay 80 and 443.
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -152,7 +182,9 @@ jobs:
         run: cp .env.example .env
 
       - name: Validate docker-compose.yml
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
 
       - name: Build images
         run: docker compose build
@@ -163,12 +195,12 @@ jobs:
       - name: Smoke test through Nginx
         run: |
           set -e
-          # Port 80 redirects to HTTPS.
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
+          # HTTP redirects to HTTPS.
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")" = "301"
           # The web application is served.
-          curl -fsSk https://localhost/ | grep -q '<div id="root">'
+          curl -fsSk "https://localhost:$HTTPS_PORT/" | grep -q '<div id="root">'
           # The API answers through the reverse proxy.
-          curl -fsSk https://localhost/api/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsSk "https://localhost:$HTTPS_PORT/api/health" | tee /dev/stderr | grep -q '"status":"ok"'
           # The worker is running.
           test "$(docker compose ps worker --format '{{.State}}')" = "running"
           # The API can call out, as sign-in checks tokens with Google and GitHub.
@@ -182,10 +214,42 @@ jobs:
           echo "### Docker smoke test passed" >> "$GITHUB_STEP_SUMMARY"
           docker compose ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Backup, restore and crash recovery (#171)
+      - name: Database migrations (#215)
         run: |
-          scripts/recovery-check.sh
-          echo "### Backup, restore and recovery checks passed" >> "$GITHUB_STEP_SUMMARY"
+          set -e
+          sql() { docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -tA' <<< "$1"; }
+          applied="SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL;"
+          expected="$(ls -d backend/prisma/migrations/*/ | wc -l)"
+          # The api container applied every migration on the first start.
+          test "$(sql "$applied")" = "$expected"
+          test "$(sql "SELECT to_regclass('ledger_entries') IS NOT NULL;")" = "t"
+          # A row survives a restart, and the second start applies nothing again.
+          sql "INSERT INTO users (id, provider, provider_subject) VALUES ('ci-restart', 'github', 'ci-restart');"
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 120 api
+          test "$(sql "SELECT count(*) FROM users WHERE id = 'ci-restart';")" = "1"
+          test "$(sql "$applied")" = "$expected"
+          docker compose logs api | grep -q "No pending migrations to apply"
+          sql "DELETE FROM users WHERE id = 'ci-restart';"
+          echo "### Database migrations applied on start-up ($expected), none repeated after a restart" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Demo mode (#218)
+        run: |
+          set -e
+          url="https://localhost:$HTTPS_PORT"
+          sign_in() {
+            curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+              -d '{"provider":"github","token":"demo-pupil"}' "$url/api/auth/login"
+          }
+          bundle() { curl -fsSk "$url/" | grep -o 'assets/index-[^"]*\.js'; }
+          # The normal start never accepts a demo account.
+          test "$(sign_in)" != "200"
+          normal="$(bundle)"
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait --wait-timeout 180
+          test "$(sign_in)" = "200"
+          # Another bundle is served: the build argument reached the web build.
+          test "$(bundle)" != "$normal"
+          echo "### Demo mode accepts the demo accounts, the normal start does not" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Show logs on failure
         if: failure()
@@ -194,3 +258,120 @@ jobs:
       - name: Stop the platform
         if: always()
         run: docker compose down -v
+
+  browser-e2e:
+    name: Browser E2E – booking and wallet
+    runs-on: ubuntu-latest
+    env:
+      # Its own project, volumes and port 8443, as described in e2e/README.md.
+      COMPOSE: docker compose -p tlp-e2e --env-file .env.example -f docker-compose.yml -f e2e/compose.test.yml
+      # The integration tests have their own project and port 8300 (integration/README.md).
+      COMPOSE_DB: docker compose -p tlp-db-integration --env-file .env.example -f docker-compose.yml -f integration/compose.test.yml
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix e2e
+
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the test stack
+        id: stack
+        run: $COMPOSE up -d --build --wait --wait-timeout 180
+
+      - name: Browser tests
+        run: npm test --prefix e2e
+
+      # Runs here because this stack accepts stub sign-in, so the check can
+      # book a lesson through the API (#229). The browser tests left their
+      # bookings and ledger entries in the database as well.
+      - name: Backup, restore and crash recovery with real data (#229)
+        env:
+          COMPOSE_PROJECT_NAME: tlp-e2e
+          COMPOSE_FILE: docker-compose.yml:e2e/compose.test.yml
+          API_URL: https://127.0.0.1:8443/api
+        run: |
+          set -o pipefail
+          cp .env.example .env
+          scripts/recovery-check.sh | tee recovery-check.log
+          {
+            echo "### Backup, restore and crash recovery with real data"
+            echo '```'
+            cat recovery-check.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Part of this job because the images are already built and pulled here,
+      # and the check is required. It runs after the browser tests: starting
+      # containers changes the network, which can break a page load. It also
+      # runs when they fail, so both reports are always there.
+      - name: PostgreSQL integration tests (#220)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -e
+          $COMPOSE_DB up -d --build --wait --wait-timeout 180 db api worker
+          mkdir -p integration/reports
+          result=0
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=integration/reports/postgres.xml \
+            integration/postgres.test.mjs || result=$?
+          # Node writes no <testsuite>, and the report step finds no tests without one.
+          sed -i -e 's#^<testsuites>#<testsuites><testsuite name="PostgreSQL integration tests">#' \
+            -e 's#^</testsuites>#</testsuite></testsuites>#' integration/reports/postgres.xml
+          exit $result
+
+      - name: Upload integration test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-integration
+          path: integration/reports/
+          if-no-files-found: ignore
+
+      - name: Publish integration test report
+        if: always() && hashFiles('integration/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: PostgreSQL integration test report
+          path: integration/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-browser-e2e
+          path: e2e/reports/
+          if-no-files-found: ignore
+
+      - name: Publish test report
+        if: always() && hashFiles('e2e/reports/*.xml') != ''
+        uses: dorny/test-reporter@v3
+        with:
+          name: Browser E2E test report
+          path: e2e/reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          $COMPOSE logs --no-color
+          $COMPOSE_DB logs --no-color
+
+      - name: Stop the test stacks
+        if: always()
+        run: |
+          $COMPOSE down -v
+          $COMPOSE_DB down -v

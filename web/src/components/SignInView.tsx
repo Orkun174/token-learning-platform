@@ -1,44 +1,58 @@
 import { useState, type FormEvent } from "react"
-import { ApiError, loginWithOAuth } from "../api/auth"
+import { loginWithOAuth } from "../api/auth"
+import { ApiError } from "../api/client"
 import type { AuthSession, OAuthProvider } from "../types/api"
 
 interface SignInViewProps {
-  onAuthenticated: (session: AuthSession) => void
+  onAuthenticated?: (session: AuthSession) => void
+  onSignedIn?: (session: AuthSession) => void
   fetchImpl?: typeof fetch
+  stubMode?: boolean
+  redirectTo?: (url: string) => void
 }
 
-export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
-  const [provider, setProvider] = useState<OAuthProvider>("google")
+export function SignInView({
+  onAuthenticated,
+  onSignedIn,
+  fetchImpl = fetch,
+  stubMode = false,
+  redirectTo = (url: string) => window.location.assign(url),
+}: SignInViewProps) {
+  const handleAuthenticated = onAuthenticated ?? onSignedIn ?? (() => {})
   const [token, setToken] = useState("oauth2_demo_token")
-  const [submitting, setSubmitting] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function submitLogin(selectedProvider: OAuthProvider) {
-    const trimmed = token.trim()
-    if (!trimmed) {
-      setError("Please enter an OAuth provider access token to continue.")
-      return
-    }
-    setProvider(selectedProvider)
-    setSubmitting(true)
+  async function submitLogin(provider: OAuthProvider, explicitToken?: string) {
+    setBusy(true)
     setError(null)
     try {
-      const session = await loginWithOAuth({ provider: selectedProvider, token: trimmed }, fetchImpl)
-      onAuthenticated(session)
+      const authToken = (explicitToken ?? token).trim()
+      const session = await loginWithOAuth({ provider, token: authToken }, fetchImpl)
+      handleAuthenticated(session)
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.code ? `${err.message} (${err.code})` : err.message)
       } else {
-        setError("Unable to reach the authentication service. Please try again.")
+        setError("Sign-in failed. Please try again.")
       }
     } finally {
-      setSubmitting(false)
+      setBusy(false)
     }
   }
 
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleGitHubSignIn() {
+    if (stubMode) {
+      void submitLogin("github")
+      return
+    }
+    setError(null)
+    redirectTo("/api/auth/github/start")
+  }
+
+  function handleFormSubmit(event: FormEvent) {
     event.preventDefault()
-    void submitLogin(provider)
+    void submitLogin("google")
   }
 
   return (
@@ -48,33 +62,70 @@ export function SignInView({ onAuthenticated, fetchImpl }: SignInViewProps) {
       <p className="muted">
         Authenticate with your Google or GitHub account to book 1-on-1 peer lessons or publish your own.
       </p>
-
       <div className="welcome-grant-box" role="note">
         <strong>First-time sign-in bonus (WELCOME_GRANT):</strong> New accounts automatically receive{" "}
         <strong>10 starter tokens</strong> in their double-entry wallet.
       </div>
-
       <div className="oauth-actions">
-        <button type="button" className="btn btn-google" disabled={submitting} onClick={() => void submitLogin("google")}>
-          {submitting && provider === "google" ? "Signing in..." : "Continue with Google"}
-        </button>
-        <button type="button" className="btn btn-github" disabled={submitting} onClick={() => void submitLogin("github")}>
-          {submitting && provider === "github" ? "Signing in..." : "Continue with GitHub"}
+        {stubMode ? (
+          <button
+            className="btn btn-google"
+            type="button"
+            disabled={busy}
+            onClick={() => void submitLogin("google")}
+          >
+            Continue with Google
+          </button>
+        ) : null}
+        <button
+          className="btn btn-github"
+          type="button"
+          disabled={busy}
+          onClick={handleGitHubSignIn}
+        >
+          Continue with GitHub
         </button>
       </div>
-
-      <form className="token-form" onSubmit={handleFormSubmit}>
-        <label htmlFor="oauth-token-input">OAuth Provider Access Token</label>
-        <input
-          id="oauth-token-input"
-          type="text"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="Paste Google or GitHub OAuth token"
-          disabled={submitting}
-        />
-      </form>
-
+      {stubMode ? (
+        <>
+          <div className="demo-actions" role="group" aria-label="Demo accounts">
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-pupil")}
+            >
+              Demo Pupil
+            </button>
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-educator")}
+            >
+              Demo Educator
+            </button>
+            <button
+              className="btn btn-demo"
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLogin("github", "demo-admin")}
+            >
+              Demo Admin
+            </button>
+          </div>
+          <form className="token-form" onSubmit={handleFormSubmit}>
+            <label htmlFor="oauth-token-input">OAuth Provider Access Token</label>
+            <input
+              id="oauth-token-input"
+              type="text"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="Paste Google or GitHub OAuth token"
+            />
+          </form>
+        </>
+      ) : null}
       {error ? (
         <p className="error-banner" role="alert">
           {error}

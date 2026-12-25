@@ -11,6 +11,7 @@
 - **Meetings & Retrospective:** [final-planning.md](meetings/final-planning.md), [final-standups.md](meetings/final-standups.md), [final-retrospective.md](meetings/final-retrospective.md)
 - **RACI Matrix:** [team-roles-raci.docx](team-roles-raci.docx)
 - **Backlog & Final Scope:** [product-backlog.md](product-backlog.md)
+- **Final acceptance sign-off (#232):** [final-acceptance-sign-off.md](final-acceptance-sign-off.md)
 - **Final QA report (D2, #209):** [test-report.md](test-report.md), [CI results #282](https://github.com/Orkun174/token-learning-platform/actions/runs/51110718871), [browser E2E tests](../e2e/README.md), [PostgreSQL integration tests](../integration/README.md)
 - **SonarQube and technical debt (D3, #210):** [sonarqube-report.md](sonarqube-report.md)
 - **Milestone and board:** [Final](https://github.com/Orkun174/token-learning-platform/milestone/3), [Final - Token Learning Platform](https://github.com/users/Orkun174/projects/4)
